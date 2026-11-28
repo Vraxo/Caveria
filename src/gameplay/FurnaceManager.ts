@@ -14,7 +14,7 @@ export {
   getFurnaceRecipe,
 } from '../content/recipes/CookingRecipes';
 export type { FurnaceRecipe } from '../content/recipes/CookingRecipes';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { World } from '../world/World';
 
 export interface FurnaceStateSnapshot {
@@ -37,7 +37,7 @@ export class FurnaceManager {
   constructor(
     private readonly world: World,
     private readonly audio: AudioManager,
-    private readonly weather: WeatherSystem,
+    private readonly weather: WeatherEnvironment,
     snapshots: FurnaceStateSnapshot[] | undefined,
     private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void
   ) {

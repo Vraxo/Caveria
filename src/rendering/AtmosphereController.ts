@@ -3,7 +3,7 @@ import { Player } from '../player/Player';
 import { World } from '../world/World';
 import { CHUNK_SIZE } from '../world/Chunk';
 import { DayNightCycle } from './DayNightCycle';
-import { WeatherSystem } from './WeatherSystem';
+import type { WeatherEnvironment } from './WeatherEnvironment';
 
 const UNDERWATER_FOG_COLOR = new THREE.Color(0x0b3c7c);
 const OVERCAST_SKY_COLOR = new THREE.Color(0x586675);
@@ -19,7 +19,7 @@ export class AtmosphereController {
     private readonly world: World,
     private readonly player: Player,
     private readonly dayNight: DayNightCycle,
-    private readonly weather: WeatherSystem
+    private readonly weather: WeatherEnvironment
   ) {}
 
   public update(): void {

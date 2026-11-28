@@ -10,13 +10,13 @@ import { BedManager } from '../gameplay/BedManager';
 import { BlockInteractionController } from '../gameplay/BlockInteractionController';
 import { ChestManager } from '../gameplay/ChestManager';
 import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRegistry';
-import { FarmingManager } from '../gameplay/FarmingManager';
+import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
-import { FishingManager } from '../gameplay/FishingManager';
+import type { FishingManager } from '../gameplay/FishingManager';
 import { MovementAudioController } from '../gameplay/MovementAudioController';
 import { StatusEffectManager } from '../gameplay/StatusEffectManager';
-import { TemperatureSystem } from '../gameplay/TemperatureSystem';
-import { WaterSurvivalSystem } from '../gameplay/WaterSurvivalSystem';
+import type { TemperatureSystem } from '../gameplay/TemperatureSystem';
+import type { WaterSurvivalSystem } from '../gameplay/WaterSurvivalSystem';
 import { createDefaultUseRegistry } from '../gameplay/interactions/DefaultUseHandlers';
 import { createDefaultBlockBehaviorRegistries } from '../gameplay/interactions/DefaultBlockBehaviors';
 import { MobManager } from '../entities/MobManager';
@@ -29,6 +29,8 @@ import { createRabbitSpecies } from '../entities/RabbitSpecies';
 import { createSheepSpecies } from '../entities/SheepSpecies';
 import { Inventory } from '../items/Inventory';
 import { ItemId, createStack } from '../items/Item';
+import { BlockId } from '../content/BlockId';
+import { getCropForBlock } from '../content/crops/CropDefinitions';
 import { Player } from '../player/Player';
 import { ArmorManager } from '../player/ArmorManager';
 import { PlayerVitals } from '../player/PlayerVitals';
@@ -56,10 +58,15 @@ import {
 import { readSettings, updateSettings } from '../settings/GameSettings';
 import { initializeMobPackIfEnabled } from '../features/OptionalMobPackLoader';
 import {
+  isMechanicEnabled,
   parseWorldFeatureProfile,
   type WorldFeatureProfile,
 } from '../features/WorldFeatureProfile';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import {
+  ClearWeatherEnvironment,
+  WeatherEnvironmentController,
+  type WeatherSnapshot,
+} from '../rendering/WeatherEnvironment';
 import { ChestModal } from '../ui/ChestModal';
 import { DebugHud } from '../ui/DebugHud';
 import { FurnaceModal } from '../ui/FurnaceModal';
@@ -89,25 +96,25 @@ export class Game {
   private camelRiding: CamelRidingController | null = null;
   private readonly vitals: PlayerVitals;
   private readonly armor: ArmorManager;
-  private readonly temperature: TemperatureSystem;
+  private temperature: TemperatureSystem | null = null;
   private readonly statusEffects: StatusEffectManager;
-  private readonly waterSurvival: WaterSurvivalSystem;
+  private waterSurvival: WaterSurvivalSystem | null = null;
   private readonly particles: BreakParticles;
   private readonly campfireEffects: CampfireEffects;
   private readonly drops: DroppedItemManager;
   private readonly mobs: MobManager;
   private readonly arrows: ArrowProjectileManager;
-  private readonly fishing: FishingManager;
+  private fishing: FishingManager | null = null;
   private readonly beds: BedManager;
   private readonly chests: ChestManager;
-  private readonly farms: FarmingManager;
+  private farms: FarmingManager | null = null;
   private readonly furnaces: FurnaceManager;
   private readonly heldItemView: HeldItemView;
   private readonly audio: AudioManager;
   private readonly interactions: BlockInteractionController;
   private readonly movementAudio: MovementAudioController;
   private readonly atmosphere: AtmosphereController;
-  private readonly weather: WeatherSystem;
+  private readonly weather: WeatherEnvironmentController;
   private readonly persistence: GamePersistenceController;
   private readonly features = new GameFeatureRegistry<GameSaveSnapshot>(
     GAME_SAVE_SNAPSHOT_KEYS
@@ -125,7 +132,10 @@ export class Game {
   private readonly initialSpawnPos: THREE.Vector3;
   private readonly featureProfile: WorldFeatureProfile;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
-  private optionalMobPacksInitialized = false;
+  private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
+  private readonly savedTemperature: number | undefined;
+  private readonly savedWeather: WeatherSnapshot | undefined;
+  private optionalFeaturesInitialized = false;
   private readonly texturePacks: readonly TexturePackDescriptor[];
   private activeTexturePackId: string;
 
@@ -186,6 +196,9 @@ export class Game {
     const savedGame = this.persistence.load();
     this.featureProfile = savedGame?.featureProfile ?? requestedFeatureProfile;
     this.savedMobSnapshots = savedGame?.mobs ?? [];
+    this.savedFarmSnapshots = savedGame?.farms ?? [];
+    this.savedTemperature = savedGame?.temperature;
+    this.savedWeather = savedGame?.weather;
 
     this.input = new Input(canvas);
     this.atlas = new TextureAtlas(loadedTiles);
@@ -195,7 +208,8 @@ export class Game {
       numericSeed,
       renderDistance,
       savedGame?.worldEdits ?? [],
-      savedGame?.biomeSize ?? requestedBiomeSize
+      savedGame?.biomeSize ?? requestedBiomeSize,
+      this.featureProfile
     );
 
     const generatedSpawn = this.world.findSpawnPoint();
@@ -215,8 +229,9 @@ export class Game {
     }
     this.audio = new AudioManager();
     if (savedGame) this.audio.setMuted(savedGame.muted);
-    this.weather = new WeatherSystem(this.scene, this.world, this.player, this.audio);
-    if (savedGame) this.weather.restore(savedGame.weather);
+    this.weather = new WeatherEnvironmentController(
+      new ClearWeatherEnvironment(this.world, this.player)
+    );
     this.particles = new BreakParticles(this.scene);
     this.campfireEffects = new CampfireEffects(this.scene, this.world, this.player);
     this.drops = new DroppedItemManager(this.scene, this.atlas, (itemId) => {
@@ -269,29 +284,14 @@ export class Game {
       () => this.audio.playToolBreak()
     );
     this.vitals.attachArmor(this.armor);
-    this.temperature = new TemperatureSystem(
-      this.world,
-      this.player,
-      this.dayNight,
-      this.weather,
-      this.armor,
-      this.vitals,
-      this.audio,
-      savedGame?.temperature
-    );
     this.statusEffects = new StatusEffectManager(
       this.world,
       this.player,
       this.vitals,
-      this.temperature,
+      null,
       this.audio,
-      savedGame?.statusEffects
-    );
-    this.waterSurvival = new WaterSurvivalSystem(
-      this.world,
-      this.weather,
-      this.statusEffects,
-      this.audio
+      savedGame?.statusEffects,
+      isMechanicEnabled(this.featureProfile, 'water-survival')
     );
     const crystalMiteSpecies = new CrystalMiteSpecies(
       this.scene,
@@ -369,30 +369,23 @@ export class Game {
       savedGame?.beds,
       savedGame?.respawnBed,
       (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
-      () => this.temperature.recoverAfterSleep()
-    );
-    this.farms = new FarmingManager(
-      this.world,
-      this.player,
-      this.weather,
-      this.audio,
-      savedGame?.farms,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack)
+      () => this.temperature?.recoverAfterSleep()
     );
     this.heldItemView = new HeldItemView(this.camera, this.atlas);
 
     this.inventory = new Inventory();
     if (savedGame) this.inventory.restore(savedGame.inventory);
     this.hotbar = new Hotbar(this.inventory, this.atlas, () => this.audio.playHotbarSelect());
-    this.fishing = new FishingManager(this.scene, this.world, this.player, this.audio);
     if (savedGame) {
       this.hotbar.selectIndex(savedGame.selectedHotbar);
       this.creativeMode = savedGame.creativeMode;
     }
+    const waterSurvivalEnabled = isMechanicEnabled(this.featureProfile, 'water-survival');
     const consumables = createSurvivalConsumableRegistry(
       this.statusEffects,
       this.vitals,
-      this.audio
+      this.audio,
+      waterSurvivalEnabled
     );
     const blockBehaviors = createDefaultBlockBehaviorRegistries({
       onOpenWorkbench: () => this.openInventoryScreen(3),
@@ -402,7 +395,8 @@ export class Game {
       onFurnaceBroken: (x, y, z) => this.furnaces.breakAt(x, y, z),
       onChestBroken: (x, y, z) => this.breakChestAt(x, y, z),
       onBedBroken: (x, y, z, drop) => this.beds.breakAt(x, y, z, drop),
-      onFarmBroken: (x, y, z, drop) => this.farms.breakAt(x, y, z, drop),
+      onFarmBroken: (x, y, z, drop) =>
+        this.farms?.breakAt(x, y, z, drop) ?? this.clearDisabledFarmCrop(x, y, z),
       onDisturbedShroom: () => {
         if (Math.random() < 0.24) this.statusEffects.poison(14);
       },
@@ -411,11 +405,11 @@ export class Game {
       player: this.player,
       vitals: this.vitals,
       audio: this.audio,
-      fishing: this.fishing,
-      waterSurvival: this.waterSurvival,
+      getFishing: () => this.fishing,
+      getWaterSurvival: () => this.waterSurvival,
       consumables,
       blockUse: blockBehaviors.use,
-      onUseFarm: (x, y, z, held) => this.farms.use(x, y, z, held),
+      onUseFarm: (x, y, z, held) => this.farms?.use(x, y, z, held) ?? 'none',
     });
     this.interactions = new BlockInteractionController({
       scene: this.scene,
@@ -434,7 +428,7 @@ export class Game {
       useRegistry,
       blockBreakRegistry: blockBehaviors.break,
       blockSupportRegistry: blockBehaviors.support,
-      onWaterTarget: (hit) => this.waterSurvival.updateTarget(hit),
+      onWaterTarget: (hit) => this.waterSurvival?.updateTarget(hit),
       onPlaceBed: (x, y, z) => this.beds.place(x, y, z),
       getMiningSpeedMultiplier: () => this.statusEffects.miningMultiplier,
     });
@@ -443,7 +437,8 @@ export class Game {
       this.atlas,
       this.armor,
       (overflow) => this.interactions.tossStackFromPlayer(overflow),
-      () => this.closeInventoryAndResume()
+      () => this.closeInventoryAndResume(),
+      isMechanicEnabled(this.featureProfile, 'fishing')
     );
     this.furnaceModal = new FurnaceModal(
       this.inventory,
@@ -529,11 +524,29 @@ export class Game {
     if (savedGame) this.persistence.showRestored(this.world.editCount);
   }
 
-  /** Loads selected mob packs before restoring entities or generating the first area. */
-  private async initializeOptionalMobPacks(): Promise<void> {
-    if (this.optionalMobPacksInitialized) return;
+  /** Loads selected packs and mechanics before restoring entities or generating the first area. */
+  private async initializeOptionalFeatures(): Promise<void> {
+    if (this.optionalFeaturesInitialized) return;
 
-    await initializeMobPackIfEnabled(
+    const temperatureModulePromise = isMechanicEnabled(this.featureProfile, 'temperature')
+      ? import('../gameplay/TemperatureSystem')
+      : Promise.resolve(null);
+    const waterSurvivalModulePromise = isMechanicEnabled(
+      this.featureProfile,
+      'water-survival'
+    )
+      ? import('../gameplay/WaterSurvivalSystem')
+      : Promise.resolve(null);
+    const weatherModulePromise = isMechanicEnabled(this.featureProfile, 'weather')
+      ? import('../rendering/WeatherSystem')
+      : Promise.resolve(null);
+    const fishingModulePromise = isMechanicEnabled(this.featureProfile, 'fishing')
+      ? import('../gameplay/FishingManager')
+      : Promise.resolve(null);
+    const farmingModulePromise = isMechanicEnabled(this.featureProfile, 'farming')
+      ? import('../gameplay/FarmingManager')
+      : Promise.resolve(null);
+    const mobPackPromise = initializeMobPackIfEnabled(
       this.featureProfile,
       'desert-wildlife',
       async () => {
@@ -559,16 +572,84 @@ export class Game {
       },
       (species) => { this.mobs.register(species); }
     );
+    const [
+      temperatureModule,
+      waterSurvivalModule,
+      weatherModule,
+      fishingModule,
+      farmingModule,
+    ] = await Promise.all([
+      temperatureModulePromise,
+      waterSurvivalModulePromise,
+      weatherModulePromise,
+      fishingModulePromise,
+      farmingModulePromise,
+      mobPackPromise,
+    ]);
+
+    if (weatherModule) {
+      const weather = new weatherModule.WeatherSystem(
+        this.scene,
+        this.world,
+        this.player,
+        this.audio
+      );
+      weather.restore(this.savedWeather);
+      this.weather.attach(weather);
+    }
+
+    if (fishingModule) {
+      this.fishing = new fishingModule.FishingManager(
+        this.scene,
+        this.world,
+        this.player,
+        this.audio
+      );
+    }
+
+    if (farmingModule) {
+      this.farms = new farmingModule.FarmingManager(
+        this.world,
+        this.player,
+        this.weather,
+        this.audio,
+        [...this.savedFarmSnapshots],
+        (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack)
+      );
+    }
+
+    if (temperatureModule) {
+      const temperature = new temperatureModule.TemperatureSystem(
+        this.world,
+        this.player,
+        this.dayNight,
+        this.weather,
+        this.armor,
+        this.vitals,
+        this.audio,
+        this.savedTemperature
+      );
+      this.temperature = temperature;
+      this.statusEffects.attachTemperature(temperature);
+    }
+    if (waterSurvivalModule) {
+      this.waterSurvival = new waterSurvivalModule.WaterSurvivalSystem(
+        this.world,
+        this.weather,
+        this.statusEffects,
+        this.audio
+      );
+    }
 
     this.mobs.restore([...this.savedMobSnapshots]);
-    this.optionalMobPacksInitialized = true;
+    this.optionalFeaturesInitialized = true;
   }
 
   /** Asynchronously builds the initial spawn chunks and renders the first frame for the loading screen. */
   public async initializeWorld(
     onProgress?: (fraction: number, statusText: string) => void
   ): Promise<void> {
-    await this.initializeOptionalMobPacks();
+    await this.initializeOptionalFeatures();
     await this.world.generateInitialAreaAsync(
       this.initialSpawnPos.x,
       this.initialSpawnPos.z,
@@ -620,12 +701,22 @@ export class Game {
           beds: this.beds.snapshots(),
           respawnBed: this.beds.respawnSnapshot(),
         }),
-      })
-      .register({
+      });
+
+    if (isMechanicEnabled(this.featureProfile, 'farming')) {
+      this.features.register({
         id: 'farms',
-        updates: { 'frame-start': (dt) => this.farms.update(dt) },
-        snapshot: () => ({ farms: this.farms.snapshots() }),
-      })
+        updates: { 'frame-start': (dt) => this.farms?.update(dt) },
+        snapshot: () => ({ farms: this.farms?.snapshots() ?? [] }),
+      });
+    } else {
+      this.features.register({
+        id: 'farms-disabled-state',
+        snapshot: () => ({ farms: this.savedFarmSnapshots.map((plot) => ({ ...plot })) }),
+      });
+    }
+
+    this.features
       .register({
         id: 'furnaces',
         updates: { 'frame-start': (dt) => this.furnaces.update(dt) },
@@ -634,11 +725,13 @@ export class Game {
       .register({
         id: 'furnace-ui',
         updates: { 'frame-start': (dt) => this.furnaceModal.update(dt) },
-      })
-      .register({
+      });
+
+    if (isMechanicEnabled(this.featureProfile, 'fishing')) {
+      this.features.register({
         id: 'fishing',
         updates: {
-          'frame-start': (dt) => this.fishing.update(dt,
+          'frame-start': (dt) => this.fishing?.update(dt,
             this.input.isPointerLocked
               && !this.inventoryModal.isOpen
               && !this.furnaceModal.isOpen
@@ -646,22 +739,39 @@ export class Game {
               && this.hotbar.selectedStack?.id === ItemId.FishingRod
               && !this.vitals.dead),
         },
-      })
-      .register({
-        id: 'survival-status',
-        updates: {
-          'before-player': (dt) => {
-            this.statusEffects.update(dt, this.creativeMode);
-            this.camera.rotation.z = this.statusEffects.cameraSway;
-            this.temperature.update(dt, this.creativeMode);
-          },
+      });
+    }
+
+    this.features.register({
+      id: 'status-effects',
+      updates: {
+        'before-player': (dt) => {
+          this.statusEffects.update(dt, this.creativeMode);
+          this.camera.rotation.z = this.statusEffects.cameraSway;
         },
+      },
+      snapshot: () => ({
+        armor: this.armor.snapshot(),
+        statusEffects: this.statusEffects.snapshots(),
+      }),
+    });
+
+    if (isMechanicEnabled(this.featureProfile, 'temperature')) {
+      this.features.register({
+        id: 'temperature',
+        updates: { 'before-player': (dt) => this.temperature?.update(dt, this.creativeMode) },
         snapshot: () => ({
-          armor: this.armor.snapshot(),
-          temperature: this.temperature.temperature,
-          statusEffects: this.statusEffects.snapshots(),
+          temperature: this.temperature?.temperature ?? this.savedTemperature ?? 50,
         }),
-      })
+      });
+    } else {
+      this.features.register({
+        id: 'temperature-disabled-state',
+        snapshot: () => ({ temperature: this.savedTemperature ?? 50 }),
+      });
+    }
+
+    this.features
       .register({
         id: 'vitals',
         updates: {
@@ -793,6 +903,15 @@ export class Game {
     this.chests.breakAt(x, y, z);
   }
 
+  /** Preserve block cleanup without loading crop simulation in worlds that disable farming. */
+  private clearDisabledFarmCrop(x: number, y: number, z: number): boolean {
+    const block = this.world.getBlock(x, y, z);
+    if (block !== BlockId.FarmlandDry && block !== BlockId.FarmlandWet) return false;
+    const cropBlock = this.world.getBlock(x, y + 1, z);
+    if (getCropForBlock(cropBlock)) this.world.setBlock(x, y + 1, z, BlockId.Air);
+    return false;
+  }
+
   private loop(now: number): void {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
@@ -873,7 +992,8 @@ export class Game {
       if (this.input.consumeKeyPress('KeyT')) {
         this.dayNight.advanceTime(0.125);
       }
-      if (this.input.consumeKeyPress('KeyY')) {
+      if (this.input.consumeKeyPress('KeyY')
+        && isMechanicEnabled(this.featureProfile, 'weather')) {
         this.weather.cycleWeather();
         this.audio.playModeToggle();
       }
@@ -904,7 +1024,7 @@ export class Game {
       this.features.update('before-player', dt);
       const weatherMovementScale = this.weather.getMovementSpeedMultiplier(
         this.armor.hasFullGoldSet
-      ) * this.temperature.movementMultiplier * this.statusEffects.movementMultiplier;
+      ) * (this.temperature?.movementMultiplier ?? 1) * this.statusEffects.movementMultiplier;
       let remaining = dt;
       while (remaining > 0) {
         const step = Math.min(remaining, maxStep);

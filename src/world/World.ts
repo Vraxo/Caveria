@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import type { BiomeSize } from '../Biomes/BiomeSize';
+import {
+  DEFAULT_BIOME_SELECTION_PROFILE,
+  type BiomeSelectionProfile,
+} from '../Biomes/BiomeTypes';
 import type { SerializedVoxelEdit } from '../persistence/WorldPersistence';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import {
@@ -67,12 +71,13 @@ export class World {
     seed: number,
     renderDistance = 5,
     savedEdits: SerializedVoxelEdit[] = [],
-    biomeSize: BiomeSize = 'standard'
+    biomeSize: BiomeSize = 'standard',
+    biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
   ) {
     this.scene = scene;
     this.atlas = atlas;
-    this.terrainGen = new TerrainGen(seed, undefined, undefined, biomeSize);
-    this.chunkPipeline = new ChunkPipeline(seed, biomeSize);
+    this.terrainGen = new TerrainGen(seed, undefined, undefined, biomeSize, biomeSelection);
+    this.chunkPipeline = new ChunkPipeline(seed, biomeSize, biomeSelection);
     this.renderDistanceChunks = Math.max(1, Math.floor(renderDistance));
     this.lightUniforms = createVoxelLightUniforms();
     this.spiralOffsets = this.buildSpiralOffsets(this.renderDistanceChunks);

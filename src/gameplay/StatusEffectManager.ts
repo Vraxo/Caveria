@@ -9,8 +9,8 @@ import {
 export type { StatusEffectId, StatusEffectSnapshot } from '../content/effects/StatusEffectDefinitions';
 import { Player } from '../player/Player';
 import { PlayerVitals } from '../player/PlayerVitals';
-import { TemperatureSystem } from './TemperatureSystem';
-import { WaterQuality } from './WaterQuality';
+import type { TemperatureSystem } from './TemperatureSystem';
+import type { WaterQuality } from './WaterQuality';
 import { World } from '../world/World';
 
 /** Timed survival effects, medicine consumption, cold exposure, and contact hazards. */
@@ -30,12 +30,20 @@ export class StatusEffectManager {
     private readonly world: World,
     private readonly player: Player,
     private readonly vitals: PlayerVitals,
-    private readonly temperature: TemperatureSystem,
+    private temperature: TemperatureSystem | null,
     private readonly audio: AudioManager,
-    snapshots: StatusEffectSnapshot[] | undefined
+    snapshots: StatusEffectSnapshot[] | undefined,
+    private readonly hydrationEnabled = true
   ) {
-    for (const effect of snapshots ?? []) this.effects.set(effect.id, effect.remaining);
+    for (const effect of snapshots ?? []) {
+      if (effect.id === 'hydrated' && !this.hydrationEnabled) continue;
+      this.effects.set(effect.id, effect.remaining);
+    }
     this.render();
+  }
+
+  public attachTemperature(temperature: TemperatureSystem): void {
+    this.temperature = temperature;
   }
 
   public update(dt: number, creativeMode: boolean): void {
@@ -46,8 +54,8 @@ export class StatusEffectManager {
       else this.effects.set(id, next);
     }
 
-    const hydrated = this.has('hydrated');
-    this.temperature.setStatusModifiers(
+    const hydrated = this.hydrationEnabled && this.has('hydrated');
+    this.temperature?.setStatusModifiers(
       this.has('warmth') ? 18 : 0,
       this.has('warmth') ? 0.65 : 0,
       hydrated
@@ -56,7 +64,7 @@ export class StatusEffectManager {
     this.vitals.setUnderwaterAirDrainMultiplier(this.has('water-breathing') ? 0.2 : 1);
 
     if (!creativeMode) {
-      this.updateColdExposure(dt);
+      if (this.temperature) this.updateColdExposure(dt);
       this.updatePeriodicEffects(dt);
       this.updateContactHazards(dt);
     }
@@ -68,6 +76,7 @@ export class StatusEffectManager {
   }
 
   public drinkWater(quality: WaterQuality): void {
+    if (!this.hydrationEnabled) return;
     const hydratedSeconds = quality === 'fresh' ? 140 : quality === 'murky' ? 80 : 50;
     this.addEffect('hydrated', hydratedSeconds);
     if (quality === 'murky') {
@@ -109,11 +118,12 @@ export class StatusEffectManager {
   }
 
   public addEffect(id: StatusEffectId, seconds: number): void {
+    if (id === 'hydrated' && !this.hydrationEnabled) return;
     this.effects.set(id, Math.max(this.effects.get(id) ?? 0, seconds));
   }
 
   private updateColdExposure(dt: number): void {
-    if (this.temperature.temperature < 20 && !this.has('warmth')) {
+    if (this.temperature && this.temperature.temperature < 20 && !this.has('warmth')) {
       this.severeColdSeconds += dt;
       if (this.severeColdSeconds >= 8) {
         this.addEffect('chilled', 12);

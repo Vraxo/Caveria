@@ -1,6 +1,6 @@
 import { AudioManager } from '../audio/AudioManager';
-import {
-  CONSUMABLE_DEFINITIONS,
+import { CONSUMABLE_DEFINITIONS } from '../content/consumables/ConsumableDefinitions';
+import type {
   ConsumableActionId,
   ConsumableDefinition,
 } from '../content/consumables/ConsumableDefinitions';
@@ -13,8 +13,14 @@ export type ConsumableAction = () => void;
 /** Resolves declarative consumables to separately registered survival actions. */
 export class ConsumableActionRegistry {
   private readonly actions = new Map<ConsumableActionId, ConsumableAction>();
+  private readonly disabledActions: ReadonlySet<ConsumableActionId>;
 
-  public constructor(private readonly audio: AudioManager) {}
+  public constructor(
+    private readonly audio: AudioManager,
+    disabledActions: readonly ConsumableActionId[] = []
+  ) {
+    this.disabledActions = new Set(disabledActions);
+  }
 
   public register(id: ConsumableActionId, action: ConsumableAction): this {
     if (this.actions.has(id)) throw new Error(`Duplicate consumable action: ${id}`);
@@ -24,14 +30,22 @@ export class ConsumableActionRegistry {
 
   public consumeDirect(item: ItemId): ConsumableDefinition | null {
     const definition = CONSUMABLE_DEFINITIONS[item];
-    if (!definition || definition.trigger !== 'direct') return null;
+    if (
+      !definition
+      || definition.trigger !== 'direct'
+      || this.disabledActions.has(definition.action)
+    ) return null;
     this.execute(definition);
     return definition;
   }
 
   public afterFood(item: ItemId): void {
     const definition = CONSUMABLE_DEFINITIONS[item];
-    if (!definition || definition.trigger !== 'after-food') return;
+    if (
+      !definition
+      || definition.trigger !== 'after-food'
+      || this.disabledActions.has(definition.action)
+    ) return;
     this.execute(definition);
   }
 
@@ -47,9 +61,13 @@ export class ConsumableActionRegistry {
 export function createSurvivalConsumableRegistry(
   effects: StatusEffectManager,
   vitals: PlayerVitals,
-  audio: AudioManager
+  audio: AudioManager,
+  waterSurvivalEnabled = true
 ): ConsumableActionRegistry {
-  return new ConsumableActionRegistry(audio)
+  const disabledActions: ConsumableActionId[] = waterSurvivalEnabled
+    ? []
+    : ['clean-water', 'dirty-water'];
+  return new ConsumableActionRegistry(audio, disabledActions)
     .register('healing-poultice', () => {
       effects.addEffect('regeneration', 15);
       effects.notify('Healing Poultice applied · Regeneration');
@@ -72,15 +90,19 @@ export function createSurvivalConsumableRegistry(
     })
     .register('crystal-fish-tonic', () => {
       vitals.heal(4);
-      effects.addEffect('hydrated', 90);
+      if (waterSurvivalEnabled) effects.addEffect('hydrated', 90);
       effects.addEffect('water-breathing', 180);
-      effects.notify('Crystal Fish Tonic · Water Breathing');
+      effects.notify(waterSurvivalEnabled
+        ? 'Crystal Fish Tonic · Water Breathing and Hydrated'
+        : 'Crystal Fish Tonic · Water Breathing');
     })
     .register('purified-crystal-tonic', () => {
       vitals.heal(10);
       effects.addEffect('regeneration', 18);
-      effects.addEffect('hydrated', 120);
-      effects.notify('Purified Tonic · Strong restoration and Hydrated');
+      if (waterSurvivalEnabled) effects.addEffect('hydrated', 120);
+      effects.notify(waterSurvivalEnabled
+        ? 'Purified Tonic · Strong restoration and Hydrated'
+        : 'Purified Tonic · Strong restoration');
     })
     .register('clean-water', () => {
       effects.addEffect('hydrated', 180);

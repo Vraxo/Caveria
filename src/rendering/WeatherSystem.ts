@@ -2,22 +2,21 @@ import * as THREE from 'three';
 import { AudioManager } from '../audio/AudioManager';
 import { BlockId } from '../content/BlockId';
 import { Player } from '../player/Player';
-import { World } from '../world/World';
+import type { World } from '../world/World';
+import type {
+  LocalWeather,
+  WeatherEnvironment,
+  WeatherPhase,
+  WeatherSnapshot,
+} from './WeatherEnvironment';
 
-export type WeatherPhase = 'clear' | 'rain' | 'storm';
-export type LocalWeather = 'Clear' | 'Rain' | 'Thunderstorm' | 'Snow' | 'Snowstorm';
-
-export interface WeatherSnapshot {
-  phase: WeatherPhase;
-  intensity: number;
-  timeRemaining: number;
-}
+export type { LocalWeather, WeatherPhase, WeatherSnapshot } from './WeatherEnvironment';
 
 const PARTICLE_COUNT = 1100;
 const PRECIPITATION_RADIUS = 20;
 
 /** Owns natural weather transitions, biome-aware precipitation, lightning, and local particles. */
-export class WeatherSystem {
+export class WeatherSystem implements WeatherEnvironment {
   public phase: WeatherPhase = 'clear';
   public intensity = 0;
   public timeRemaining = 55 + Math.random() * 70;

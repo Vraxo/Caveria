@@ -1,8 +1,20 @@
 # World feature profiles
 
-Feature profiles are saved per world because mob availability and future biome/mechanics choices affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile.
+Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics, v3 added water survival, v4 added per-world surface and cavern biome selections, v5 added optional weather, v6 added optional fishing, and v7 adds optional farming. Migrations preserve existing mob, biome, and mechanic choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
+
+Surface and cavern biome choices are part of world identity and are sent to both synchronous generation and chunk workers. Disabled biomes are excluded from selection and decoration; `Meadows` and `Dripstone Depths` remain as safe baseline biomes if their categories are otherwise empty.
 
 The first optional pack is `desert-wildlife`. It is selected when creating a world and loaded with dynamic imports during asynchronous world initialization. When absent from the profile, its species behaviors and Camel riding controller are not imported, constructed, or registered. The existing core mob species remain enabled in this first slice.
+
+The first optional mechanic is `temperature`, enabled by default. When disabled, its module is not imported, no temperature simulation is constructed or updated, and movement gets no temperature modifier. The temperature HUD, frost/heat overlays, and environmental temperature/heat damage are therefore inactive. Other status effects, including hydration and underwater air drain, remain active; hydration simply stops changing heat-related behavior when temperature is off. Existing worlds keep their temperature choice, and migrated older or profile-less worlds preserve the full-featured default.
+
+`water-survival` is dynamically loaded only when enabled; it gates source-drinking interactions, bottle filling, rain collection, the crosshair water-quality label, and hydration effects from water consumables. When off, bottled-water items are not consumed; Crystal Fish Tonic still heals and grants Water Breathing, and fishing retains its separate quality-based loot rules. The hydration status is ignored in both updates and restored snapshots, without disabling unrelated status effects.
+
+`fishing` loads the bobber, bite timing, catch selection, splash, and feedback simulation only when enabled. It is independent of `water-survival`: disabling it leaves source-water quality, bottled-water interactions, fish already in inventories, and Water Breathing items unchanged. When off, fishing rods do not cast and fishing visuals do not update.
+
+`farming` loads plot management only when enabled. Off stops tilling, planting, growth, harvesting, drying, and trampling, while saved plot snapshots remain dormant instead of being discarded. World blocks remain editable, and breaking farmland clears a crop block above it. Farming is independent of weather and water survival: rain hydrates crops only when weather is enabled, while nearby water works regardless.
+
+`weather` loads the particle, lightning, and natural-cycle simulation only when enabled. A lightweight clear-sky environment keeps dependent systems coherent without that module: no precipitation, storms, lightning, weather movement penalty, rain-fed crops, or extinguished campfires. Sky exposure and ambient daylight remain available to other systems.
 
 Disabled-pack entities use a dormant-snapshot policy: `MobManager` retains snapshots for unregistered species in saves, but does not instantiate, render, or simulate them. If the behavior is available again on a later load, the saved entities can be restored. Persistence validates species against the content catalog, not the current profile, so it must not discard known species solely because their pack is off.
 
@@ -13,5 +25,20 @@ To add another optional pack:
 3. Use `initializeMobPackIfEnabled` to gate factory construction and registration; put the dynamic `import()` calls inside the factory callback.
 4. Register its species before restoring saved mobs.
 5. Add profile normalization, old-save defaulting, and enabled/disabled loading tests, including dormant snapshot preservation.
+
+To add another optional mechanic:
+
+1. Add a stable ID to `MECHANIC_IDS` and define its default in every required profile migration.
+2. Add a world-creation control and ensure versioned URLs distinguish omitted choices from explicit empty selections.
+3. Dynamically import its module only when selected, then conditionally register updates/interactions.
+4. Keep neighboring mechanics independent, and define how disabled features treat persisted status or entity state.
+5. Test both selection states, migration behavior, and any cross-system effects.
+
+To add a biome:
+
+1. Add its stable type ID, definition, and decorator; assign a fallback that remains available for every biome category.
+2. Add it to the per-world biome selection profile and create-world controls.
+3. Pass the selection into `TerrainGen` and the `ChunkPipeline` worker protocol so synchronous and worker generation agree.
+4. Test selection filtering, generation output, worker forwarding, and profile migration.
 
 Do not use user settings for world feature selection: settings are machine preferences, while the profile is part of a world's saved rules. When adding packs with required services or cross-pack references, validate dependencies before initialization rather than allowing missing systems to fail later at runtime.

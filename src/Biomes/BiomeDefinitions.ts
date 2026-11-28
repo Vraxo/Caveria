@@ -2,8 +2,12 @@ import { ItemId } from '../items/ItemTypes';
 import { BlockId } from '../content/BlockId';
 import {
   CAVERN_BIOMES,
+  CAVERN_BIOME_FALLBACK,
+  DEFAULT_BIOME_SELECTION_PROFILE,
+  type BiomeSelectionProfile,
   type CavernBiome,
   SURFACE_BIOMES,
+  SURFACE_BIOME_FALLBACK,
   type SurfaceBiome,
 } from './BiomeTypes';
 
@@ -163,16 +167,33 @@ const CAVERN_DEFINITIONS = {
 export class BiomeDefinitionRegistry {
   private readonly surfaceSelection: ReadonlyArray<SurfaceBiomeDefinition>;
   private readonly cavernSelection: ReadonlyArray<CavernBiomeDefinition>;
+  public readonly enabledSurfaceBiomes: ReadonlyArray<SurfaceBiome>;
+  public readonly enabledCavernBiomes: ReadonlyArray<CavernBiome>;
 
   public constructor(
     public readonly surface: Readonly<Record<SurfaceBiome, SurfaceBiomeDefinition>>,
-    public readonly cavern: Readonly<Record<CavernBiome, CavernBiomeDefinition>>
+    public readonly cavern: Readonly<Record<CavernBiome, CavernBiomeDefinition>>,
+    selection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
   ) {
     for (const biome of SURFACE_BIOMES) validateSurfaceDefinition(surface[biome], biome);
     for (const biome of CAVERN_BIOMES) validateCavernDefinition(cavern[biome], biome);
-    this.surfaceSelection = Object.values(surface)
+
+    const enabledSurface = new Set(selection.enabledSurfaceBiomes);
+    enabledSurface.add(SURFACE_BIOME_FALLBACK);
+    this.enabledSurfaceBiomes = Object.freeze(
+      SURFACE_BIOMES.filter((biome) => enabledSurface.has(biome))
+    );
+    const enabledCaverns = new Set(selection.enabledCavernBiomes);
+    enabledCaverns.add(CAVERN_BIOME_FALLBACK);
+    this.enabledCavernBiomes = Object.freeze(
+      CAVERN_BIOMES.filter((biome) => enabledCaverns.has(biome))
+    );
+
+    this.surfaceSelection = this.enabledSurfaceBiomes
+      .map((biome) => surface[biome])
       .sort((a, b) => a.selectionPriority - b.selectionPriority);
-    this.cavernSelection = Object.values(cavern)
+    this.cavernSelection = this.enabledCavernBiomes
+      .map((biome) => cavern[biome])
       .sort((a, b) => a.selectionPriority - b.selectionPriority);
   }
 
@@ -186,6 +207,14 @@ export class BiomeDefinitionRegistry {
     const definition = this.cavernSelection.find((candidate) => candidate.matches(noise));
     if (!definition) throw new Error('No cavern biome matched the selection noise');
     return definition;
+  }
+
+  public isSurfaceEnabled(id: SurfaceBiome): boolean {
+    return this.enabledSurfaceBiomes.includes(id);
+  }
+
+  public isCavernEnabled(id: CavernBiome): boolean {
+    return this.enabledCavernBiomes.includes(id);
   }
 
   public getSurface(id: SurfaceBiome): SurfaceBiomeDefinition {

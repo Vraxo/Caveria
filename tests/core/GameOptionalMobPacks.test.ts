@@ -1,95 +1,337 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BlockId } from '../../src/content/BlockId';
 import { Game } from '../../src/core/Game';
 import {
   DEFAULT_WORLD_FEATURE_PROFILE,
+  setMechanicEnabled,
   setMobPackEnabled,
+  type WorldFeatureProfile,
 } from '../../src/features/WorldFeatureProfile';
 
-const packMocks = vi.hoisted(() => ({
+const featureMocks = vi.hoisted(() => ({
   camelConstructions: vi.fn(),
   createWildlife: vi.fn(),
+  temperatureConstructions: vi.fn(),
+  waterSurvivalConstructions: vi.fn(),
+  fishingConstructions: vi.fn(),
+  farmingConstructions: vi.fn(),
+  weatherConstructions: vi.fn(),
+  weatherRestores: vi.fn(),
   behaviors: [{ species: 'camel' }, { species: 'vulture' }],
 }));
 
 vi.mock('../../src/DesertWildlife/CamelRidingController', () => ({
   CamelRidingController: class {
     public constructor(...args: unknown[]) {
-      packMocks.camelConstructions(...args);
+      featureMocks.camelConstructions(...args);
     }
   },
 }));
 
 vi.mock('../../src/DesertWildlife/createDesertWildlife', () => ({
   createDesertWildlife: (...args: unknown[]) => {
-    packMocks.createWildlife(...args);
-    return packMocks.behaviors;
+    featureMocks.createWildlife(...args);
+    return featureMocks.behaviors;
   },
 }));
 
-function createUninitializedGame(profile: typeof DEFAULT_WORLD_FEATURE_PROFILE) {
+vi.mock('../../src/gameplay/FishingManager', () => ({
+  FishingManager: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.fishingConstructions(...args);
+    }
+
+    public update(): void {}
+  },
+}));
+
+vi.mock('../../src/gameplay/FarmingManager', () => ({
+  FarmingManager: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.farmingConstructions(...args);
+    }
+  },
+}));
+
+vi.mock('../../src/gameplay/WaterSurvivalSystem', () => ({
+  WaterSurvivalSystem: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.waterSurvivalConstructions(...args);
+    }
+  },
+}));
+
+vi.mock('../../src/rendering/WeatherSystem', () => ({
+  WeatherSystem: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.weatherConstructions(...args);
+    }
+
+    public restore(snapshot: unknown): void {
+      featureMocks.weatherRestores(snapshot);
+    }
+  },
+}));
+
+vi.mock('../../src/gameplay/TemperatureSystem', () => ({
+  TemperatureSystem: class {
+    public temperature = 50;
+    public movementMultiplier = 1;
+
+    public constructor(...args: unknown[]) {
+      featureMocks.temperatureConstructions(...args);
+    }
+
+    public recoverAfterSleep(): void {}
+  },
+}));
+
+function createUninitializedGame(profile: WorldFeatureProfile) {
   const mobs = {
     register: vi.fn(),
     restore: vi.fn(),
   };
+  const statusEffects = {
+    attachTemperature: vi.fn(),
+    poison: vi.fn(),
+  };
+  const weather = { attach: vi.fn() };
   const game = Object.assign(Object.create(Game.prototype) as Record<string, unknown>, {
     featureProfile: profile,
-    optionalMobPacksInitialized: false,
+    optionalFeaturesInitialized: false,
     savedMobSnapshots: [{ id: 7, species: 'camel' }],
+    savedFarmSnapshots: [{
+      x: 1, y: 2, z: 3, crop: 'berries', stage: 2, growthRemaining: 10, drySeconds: 4,
+    }],
+    savedTemperature: 37,
+    savedWeather: { phase: 'rain', intensity: 0.5, timeRemaining: 20 },
     mobs,
     player: {},
     world: {},
     scene: {},
     vitals: {},
+    armor: {},
     drops: {},
     particles: {},
     audio: {},
     dayNight: { isNight: true },
-    statusEffects: { poison: vi.fn() },
+    weather,
+    statusEffects,
     openCamelStorage: vi.fn(),
   });
-  return { game, mobs };
+  return { game, mobs, statusEffects, weather };
 }
 
-async function initializeOptionalMobPacks(game: object): Promise<void> {
+async function initializeOptionalFeatures(game: object): Promise<void> {
   const initialize = Object.getOwnPropertyDescriptor(
     Game.prototype,
-    'initializeOptionalMobPacks'
+    'initializeOptionalFeatures'
   )!.value as (this: object) => Promise<void>;
   await initialize.call(game);
+}
+
+function registerFeatureParticipants(game: object): void {
+  const register = Object.getOwnPropertyDescriptor(
+    Game.prototype,
+    'registerFeatureParticipants'
+  )!.value as (this: object) => void;
+  register.call(game);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Game optional mob pack initialization', () => {
-  it('does not construct or register Desert Wildlife when its profile is disabled', async () => {
+describe('Game optional feature initialization', () => {
+  it('skips temperature construction when disabled while loading other selected features', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'temperature',
+      false
+    );
+    const { game, mobs, statusEffects } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.temperatureConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(statusEffects.attachTemperature).not.toHaveBeenCalled();
+    expect(featureMocks.camelConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.createWildlife).toHaveBeenCalledOnce();
+    expect(mobs.register).toHaveBeenCalledTimes(featureMocks.behaviors.length);
+    expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
+  });
+
+  it('loads temperature independently when Desert Wildlife is disabled', async () => {
     const profile = setMobPackEnabled(
       DEFAULT_WORLD_FEATURE_PROFILE,
       'desert-wildlife',
       false
     );
-    const { game, mobs } = createUninitializedGame(profile);
+    const { game, mobs, statusEffects } = createUninitializedGame(profile);
 
-    await initializeOptionalMobPacks(game);
+    await initializeOptionalFeatures(game);
 
-    expect(packMocks.camelConstructions).not.toHaveBeenCalled();
-    expect(packMocks.createWildlife).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
+    expect(featureMocks.camelConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.createWildlife).not.toHaveBeenCalled();
     expect(mobs.register).not.toHaveBeenCalled();
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
+    expect(statusEffects.attachTemperature.mock.invocationCallOrder[0])
+      .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
   });
 
-  it('constructs the pack and registers its species before restoring saved mobs when enabled', async () => {
-    const { game, mobs } = createUninitializedGame(DEFAULT_WORLD_FEATURE_PROFILE);
+  it('registers all selected features before restoring saved mobs', async () => {
+    const { game, mobs, statusEffects, weather } = createUninitializedGame(DEFAULT_WORLD_FEATURE_PROFILE);
 
-    await initializeOptionalMobPacks(game);
+    await initializeOptionalFeatures(game);
 
-    expect(packMocks.camelConstructions).toHaveBeenCalledOnce();
-    expect(packMocks.createWildlife).toHaveBeenCalledOnce();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.farmingConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherRestores).toHaveBeenCalledWith({
+      phase: 'rain', intensity: 0.5, timeRemaining: 20,
+    });
+    expect(weather.attach).toHaveBeenCalledOnce();
+    expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
+    expect(featureMocks.camelConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.createWildlife).toHaveBeenCalledOnce();
     expect(mobs.register.mock.calls.map(([behavior]) => behavior))
-      .toEqual(packMocks.behaviors);
+      .toEqual(featureMocks.behaviors);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(mobs.register.mock.invocationCallOrder[0])
       .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
+    expect(featureMocks.waterSurvivalConstructions.mock.invocationCallOrder[0])
+      .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
+  });
+
+  it('skips weather construction and attachment when weather is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'weather',
+      false
+    );
+    const { game, weather } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.weatherConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.weatherRestores).not.toHaveBeenCalled();
+    expect(weather.attach).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('skips farming construction when farming is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'farming',
+      false
+    );
+    const { game } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.farmingConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('retains saved farm plots without registering growth updates when farming is disabled', () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'farming',
+      false
+    );
+    const savedFarmSnapshots = [{
+      x: 1, y: 2, z: 3, crop: 'berries', stage: 2, growthRemaining: 10, drySeconds: 4,
+    }];
+    const participants: Array<{
+      id: string;
+      updates?: unknown;
+      snapshot?: () => unknown;
+    }> = [];
+    const features = {
+      register(participant: typeof participants[number]) {
+        participants.push(participant);
+        return this;
+      },
+    };
+    const game = Object.assign(Object.create(Game.prototype) as Record<string, unknown>, {
+      features,
+      featureProfile: profile,
+      savedFarmSnapshots,
+    });
+
+    registerFeatureParticipants(game);
+
+    const farmParticipant = participants.find(({ id }) => id === 'farms-disabled-state');
+    expect(farmParticipant?.updates).toBeUndefined();
+    expect(farmParticipant?.snapshot?.()).toEqual({ farms: savedFarmSnapshots });
+    expect(participants.some(({ id }) => id === 'farms')).toBe(false);
+  });
+
+  it('clears crop blocks above farmland when farming is disabled', () => {
+    const blocks = new Map<string, BlockId>([
+      ['4,8,2', BlockId.FarmlandWet],
+      ['4,9,2', BlockId.BerryBushMature],
+    ]);
+    const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+    const world = {
+      getBlock: (x: number, y: number, z: number) => blocks.get(key(x, y, z)) ?? BlockId.Air,
+      setBlock: (x: number, y: number, z: number, block: BlockId) => {
+        blocks.set(key(x, y, z), block);
+      },
+    };
+    const game = Object.assign(Object.create(Game.prototype) as Record<string, unknown>, { world });
+    const clearCrop = Object.getOwnPropertyDescriptor(
+      Game.prototype,
+      'clearDisabledFarmCrop'
+    )!.value as (this: object, x: number, y: number, z: number) => boolean;
+
+    expect(clearCrop.call(game, 4, 8, 2)).toBe(false);
+    expect(blocks.get('4,8,2')).toBe(BlockId.FarmlandWet);
+    expect(blocks.get('4,9,2')).toBe(BlockId.Air);
+  });
+
+  it('skips fishing construction independently when fishing is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'fishing',
+      false
+    );
+    const { game, mobs } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.fishingConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
+  });
+
+  it('skips water survival independently when it is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'water-survival',
+      false
+    );
+    const { game, statusEffects } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
   });
 });

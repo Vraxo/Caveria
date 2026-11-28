@@ -1,8 +1,9 @@
 import type { BiomeSize } from '../Biomes/BiomeSize';
+import type { BiomeSelectionProfile } from '../Biomes/BiomeTypes';
 import { Chunk } from './Chunk';
 import { TerrainGen } from './TerrainGen';
 
-interface GenerateRequest {
+interface GenerateRequest extends BiomeSelectionProfile {
   type: 'generate';
   requestId: number;
   seed: number;
@@ -31,10 +32,21 @@ workerScope.onmessage = (event): void => {
   const request = event.data;
   if (request.type !== 'generate') return;
 
-  const generatorKey = `${request.seed}:${request.biomeSize}`;
+  const generatorKey = [
+    request.seed,
+    request.biomeSize,
+    request.enabledSurfaceBiomes.join(','),
+    request.enabledCavernBiomes.join(','),
+  ].join(':');
   let generator = generators.get(generatorKey);
   if (!generator) {
-    generator = new TerrainGen(request.seed, undefined, undefined, request.biomeSize);
+    generator = new TerrainGen(
+      request.seed,
+      undefined,
+      undefined,
+      request.biomeSize,
+      request
+    );
     generators.set(generatorKey, generator);
   }
 

@@ -5,7 +5,7 @@ import { isBlockSolid } from '../content/BlockQueries';
 import { ItemId, ItemStack, createStack } from '../items/Item';
 import { Player } from '../player/Player';
 import { DayNightCycle } from '../rendering/DayNightCycle';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { World } from '../world/World';
 
 export interface BedSnapshot {
@@ -31,7 +31,7 @@ export class BedManager {
     private readonly world: World,
     private readonly player: Player,
     private readonly dayNight: DayNightCycle,
-    private readonly weather: WeatherSystem,
+    private readonly weather: WeatherEnvironment,
     private readonly dangerNearby: (position: THREE.Vector3, radius: number) => boolean,
     private readonly audio: AudioManager,
     snapshots: BedSnapshot[] | undefined,

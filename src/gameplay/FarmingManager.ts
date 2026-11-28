@@ -8,7 +8,7 @@ import {
 } from '../content/crops/CropDefinitions';
 import { ItemId, ItemStack, createStack } from '../items/Item';
 import { Player } from '../player/Player';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { World } from '../world/World';
 
 export type FarmCrop = CropId;
@@ -32,7 +32,7 @@ export class FarmingManager {
   constructor(
     private readonly world: World,
     private readonly player: Player,
-    private readonly weather: WeatherSystem,
+    private readonly weather: WeatherEnvironment,
     private readonly audio: AudioManager,
     snapshots: FarmPlotSnapshot[] | undefined,
     private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void,

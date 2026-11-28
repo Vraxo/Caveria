@@ -5,9 +5,9 @@ import { ItemId, createStack, getFoodStats } from '../../items/Item';
 import { Player } from '../../player/Player';
 import { PlayerVitals } from '../../player/PlayerVitals';
 import { ConsumableActionRegistry } from '../ConsumableActionRegistry';
-import { FarmUseResult } from '../FarmingManager';
-import { FishingManager } from '../FishingManager';
-import { WaterSurvivalSystem } from '../WaterSurvivalSystem';
+import type { FarmUseResult } from '../FarmingManager';
+import type { FishingManager } from '../FishingManager';
+import type { WaterSurvivalSystem } from '../WaterSurvivalSystem';
 import { BlockUseBehaviorRegistry } from './BlockBehaviorRegistry';
 import { UseInteractionRegistry } from './UseInteractionRegistry';
 
@@ -15,8 +15,8 @@ interface DefaultUseHandlerDependencies {
   player: Player;
   vitals: PlayerVitals;
   audio: AudioManager;
-  fishing: FishingManager;
-  waterSurvival: WaterSurvivalSystem;
+  getFishing: () => FishingManager | null;
+  getWaterSurvival: () => WaterSurvivalSystem | null;
   consumables: ConsumableActionRegistry;
   blockUse: BlockUseBehaviorRegistry;
   onUseFarm: (x: number, y: number, z: number, held: ItemId | null) => FarmUseResult;
@@ -29,7 +29,9 @@ export function createDefaultUseRegistry(
 
   registry.register((context) => {
     if (context.held?.id !== ItemId.FishingRod) return null;
-    const fishingResult = deps.fishing.use(
+    const fishing = deps.getFishing();
+    if (!fishing) return null;
+    const fishingResult = fishing.use(
       deps.player.getEyePosition(),
       deps.player.getForwardDirection()
     );
@@ -59,8 +61,10 @@ export function createDefaultUseRegistry(
 
   registry.register((context) => {
     if (!context.allowWorldUse || !context.sneaking) return null;
+    const waterSurvival = deps.getWaterSurvival();
+    if (!waterSurvival) return null;
     if (context.waterHit && !context.held) {
-      deps.waterSurvival.drinkSource(
+      waterSurvival.drinkSource(
         context.waterHit.blockX,
         context.waterHit.blockY,
         context.waterHit.blockZ
@@ -68,7 +72,7 @@ export function createDefaultUseRegistry(
       return { animation: 'place' };
     }
     if (context.waterHit && context.held?.id === ItemId.GlassBottle) {
-      const item = deps.waterSurvival.fillBottle(
+      const item = waterSurvival.fillBottle(
         context.waterHit.blockX,
         context.waterHit.blockY,
         context.waterHit.blockZ
@@ -80,7 +84,7 @@ export function createDefaultUseRegistry(
       };
     }
     if (!context.waterHit && context.held?.id === ItemId.GlassBottle) {
-      const item = deps.waterSurvival.collectRain();
+      const item = waterSurvival.collectRain();
       if (item !== null) {
         return {
           consumeHeld: !context.creativeMode,
