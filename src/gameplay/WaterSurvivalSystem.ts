@@ -1,7 +1,7 @@
 import { AudioManager } from '../audio/AudioManager';
 import { ItemId } from '../items/Item';
 import { VoxelHit } from '../player/Raycaster';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { World } from '../world/World';
 import { StatusEffectManager } from './StatusEffectManager';
 import { getWaterQuality, WaterQuality } from './WaterQuality';
@@ -12,7 +12,7 @@ export class WaterSurvivalSystem {
 
   constructor(
     private readonly world: World,
-    private readonly weather: WeatherSystem,
+    private readonly weather: WeatherEnvironment,
     private readonly effects: StatusEffectManager,
     private readonly audio: AudioManager
   ) {}

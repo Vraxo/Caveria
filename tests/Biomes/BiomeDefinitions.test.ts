@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlockId } from '../../src/content/BlockId';
-import { BIOME_DEFINITIONS } from '../../src/Biomes/BiomeDefinitions';
+import { BIOME_DEFINITIONS, BiomeDefinitionRegistry } from '../../src/Biomes/BiomeDefinitions';
 import { CAVERN_BIOMES, SURFACE_BIOMES } from '../../src/Biomes/BiomeTypes';
 import { ItemId } from '../../src/items/ItemTypes';
 import { Chunk, CHUNK_SIZE, SEA_LEVEL } from '../../src/world/Chunk';
@@ -31,6 +31,39 @@ describe('BiomeDefinitionRegistry', () => {
     expect(BIOME_DEFINITIONS.selectSurface({
       surfaceY: 80, temperatureNoise: 0.4, humidityNoise: 0,
     }).id).toBe('Desert Dunes');
+  });
+
+  it('selects only enabled biomes and preserves the baseline fallbacks', () => {
+    const definitions = new BiomeDefinitionRegistry(
+      BIOME_DEFINITIONS.surface,
+      BIOME_DEFINITIONS.cavern,
+      {
+        enabledSurfaceBiomes: ['Desert Dunes'],
+        enabledCavernBiomes: ['Crystal Geode Hall'],
+      }
+    );
+
+    expect(definitions.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Meadows']);
+    expect(definitions.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
+    expect(definitions.selectSurface({
+      surfaceY: 70, temperatureNoise: -0.5, humidityNoise: 1,
+    }).id).toBe('Meadows');
+    expect(definitions.selectSurface({
+      surfaceY: 60, temperatureNoise: 0.5, humidityNoise: 0,
+    }).id).toBe('Desert Dunes');
+    expect(definitions.selectCavern(0.9).id).toBe('Dripstone Depths');
+    expect(definitions.selectCavern(-0.9).id).toBe('Crystal Geode Hall');
+
+    const generator = new TerrainGen(317, undefined, undefined, 'standard', {
+      enabledSurfaceBiomes: ['Meadows'],
+      enabledCavernBiomes: ['Dripstone Depths'],
+    });
+    for (const x of [-500, 0, 325]) {
+      for (const z of [-410, 32, 620]) {
+        expect(generator.getSurfaceBiome(x, z)).toBe('Meadows');
+        expect(generator.getCavernBiome(x, z)).toBe('Dripstone Depths');
+      }
+    }
   });
 
   it('declares terrain, environment, tags, and fishing policy as biome data', () => {

@@ -2,12 +2,22 @@ import * as THREE from 'three';
 import { AudioManager } from '../audio/AudioManager';
 import { Input } from '../core/Input';
 import { type BiomeSize } from '../Biomes/BiomeSize';
+import {
+  CAVERN_BIOMES,
+  SURFACE_BIOMES,
+  type CavernBiome,
+  type SurfaceBiome,
+} from '../Biomes/BiomeTypes';
 import { WorldPersistence, WorldSummary } from '../persistence/WorldPersistence';
 import {
   DEFAULT_WORLD_FEATURE_PROFILE,
+  isMechanicEnabled,
   isMobPackEnabled,
   serializeWorldFeatureProfile,
+  setCavernBiomeEnabled,
+  setMechanicEnabled,
   setMobPackEnabled,
+  setSurfaceBiomeEnabled,
   type WorldFeatureProfile,
 } from '../features/WorldFeatureProfile';
 import {
@@ -92,6 +102,31 @@ export class GameOverlayController {
   private readonly worldDesertWildlifeEl = document.getElementById(
     'world-desert-wildlife-input'
   ) as HTMLInputElement;
+  private readonly worldTemperatureEl = document.getElementById(
+    'world-temperature-input'
+  ) as HTMLInputElement;
+  private readonly worldWaterSurvivalEl = document.getElementById(
+    'world-water-survival-input'
+  ) as HTMLInputElement;
+  private readonly worldWeatherEl = document.getElementById(
+    'world-weather-input'
+  ) as HTMLInputElement;
+  private readonly worldFishingEl = document.getElementById(
+    'world-fishing-input'
+  ) as HTMLInputElement;
+  private readonly worldFarmingEl = document.getElementById(
+    'world-farming-input'
+  ) as HTMLInputElement;
+  private readonly surfaceBiomeInputs: ReadonlyArray<readonly [SurfaceBiome, HTMLInputElement]> = [
+    ['Desert Dunes', document.getElementById('world-biome-desert-input') as HTMLInputElement],
+    ['Snowy Taiga', document.getElementById('world-biome-snowy-taiga-input') as HTMLInputElement],
+    ['Alpine Peaks', document.getElementById('world-biome-alpine-input') as HTMLInputElement],
+    ['Oak Forest', document.getElementById('world-biome-oak-forest-input') as HTMLInputElement],
+  ];
+  private readonly cavernBiomeInputs: ReadonlyArray<readonly [CavernBiome, HTMLInputElement]> = [
+    ['Lush Bioluminescent Cavern', document.getElementById('world-biome-lush-cavern-input') as HTMLInputElement],
+    ['Crystal Geode Hall', document.getElementById('world-biome-geode-cavern-input') as HTMLInputElement],
+  ];
   private worldBiomeSizeSlider!: SliderControl;
   private readonly menuEls: Record<MenuView, HTMLElement> = {
     title: document.getElementById('title-menu')!,
@@ -291,6 +326,13 @@ export class GameOverlayController {
       this.worldSeedEl.value = '';
       this.worldBiomeSizeSlider.setValue(2);
       this.worldDesertWildlifeEl.checked = true;
+      this.worldTemperatureEl.checked = true;
+      this.worldWaterSurvivalEl.checked = true;
+      this.worldWeatherEl.checked = true;
+      this.worldFishingEl.checked = true;
+      this.worldFarmingEl.checked = true;
+      for (const [, input] of this.surfaceBiomeInputs) input.checked = true;
+      for (const [, input] of this.cavernBiomeInputs) input.checked = true;
       this.showMenu('create-world');
       this.worldNameEl.focus();
       this.worldNameEl.select();
@@ -431,11 +473,29 @@ export class GameOverlayController {
       const meta = document.createElement('span');
       meta.className = 'world-meta';
       const date = world.savedAt > 0 ? new Date(world.savedAt).toLocaleString() : 'Not saved yet';
-      const biomeSize = world.biomeSize[0].toUpperCase() + world.biomeSize.slice(1);
+      const biomeSize = `${world.biomeSize[0].toUpperCase()}${world.biomeSize.slice(1)} biome scale`;
+      const biomeCount = world.featureProfile.enabledSurfaceBiomes.length
+        + world.featureProfile.enabledCavernBiomes.length;
+      const biomeTotal = SURFACE_BIOMES.length + CAVERN_BIOMES.length;
       const wildlife = isMobPackEnabled(world.featureProfile, 'desert-wildlife')
         ? 'Desert wildlife on'
         : 'Desert wildlife off';
-      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} biomes · ${wildlife} · ${world.editCount} edits`;
+      const temperature = isMechanicEnabled(world.featureProfile, 'temperature')
+        ? 'Temperature on'
+        : 'Temperature off';
+      const waterSurvival = isMechanicEnabled(world.featureProfile, 'water-survival')
+        ? 'Water survival on'
+        : 'Water survival off';
+      const weather = isMechanicEnabled(world.featureProfile, 'weather')
+        ? 'Weather on'
+        : 'Weather off';
+      const fishing = isMechanicEnabled(world.featureProfile, 'fishing')
+        ? 'Fishing on'
+        : 'Fishing off';
+      const farming = isMechanicEnabled(world.featureProfile, 'farming')
+        ? 'Farming on'
+        : 'Farming off';
+      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} · ${biomeCount}/${biomeTotal} biome types · ${wildlife} · ${temperature} · ${waterSurvival} · ${weather} · ${fishing} · ${farming} · ${world.editCount} edits`;
       details.append(name, document.createElement('br'), meta);
       entry.append(icon, details);
       entry.addEventListener('click', () => {
@@ -477,11 +537,42 @@ export class GameOverlayController {
     const seed = this.worldSeedEl.value.trim().slice(0, 64) || this.randomSeed();
     const worldId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const biomeSize = this.biomeSize;
-    const featureProfile = setMobPackEnabled(
+    const withWildlife = setMobPackEnabled(
       DEFAULT_WORLD_FEATURE_PROFILE,
       'desert-wildlife',
       this.worldDesertWildlifeEl.checked
     );
+    const withTemperature = setMechanicEnabled(
+      withWildlife,
+      'temperature',
+      this.worldTemperatureEl.checked
+    );
+    const withWaterSurvival = setMechanicEnabled(
+      withTemperature,
+      'water-survival',
+      this.worldWaterSurvivalEl.checked
+    );
+    const withWeather = setMechanicEnabled(
+      withWaterSurvival,
+      'weather',
+      this.worldWeatherEl.checked
+    );
+    const withFishing = setMechanicEnabled(
+      withWeather,
+      'fishing',
+      this.worldFishingEl.checked
+    );
+    let featureProfile = setMechanicEnabled(
+      withFishing,
+      'farming',
+      this.worldFarmingEl.checked
+    );
+    for (const [biomeId, input] of this.surfaceBiomeInputs) {
+      featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);
+    }
+    for (const [biomeId, input] of this.cavernBiomeInputs) {
+      featureProfile = setCavernBiomeEnabled(featureProfile, biomeId, input.checked);
+    }
     this.openWorld(worldId, worldName, seed, biomeSize, featureProfile);
   }
 
@@ -513,7 +604,12 @@ export class GameOverlayController {
     url.searchParams.set('seed', seed);
     url.searchParams.set('biomeSize', biomeSize);
     if (featureProfile) {
-      url.searchParams.set('mobPacks', serializeWorldFeatureProfile(featureProfile));
+      const serializedProfile = serializeWorldFeatureProfile(featureProfile);
+      url.searchParams.set('featureProfileVersion', serializedProfile.featureProfileVersion);
+      url.searchParams.set('mobPacks', serializedProfile.mobPacks);
+      url.searchParams.set('mechanics', serializedProfile.mechanics);
+      url.searchParams.set('surfaceBiomes', serializedProfile.surfaceBiomes);
+      url.searchParams.set('cavernBiomes', serializedProfile.cavernBiomes);
     }
     window.location.href = url.toString();
   }

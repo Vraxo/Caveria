@@ -1,4 +1,8 @@
 import type { BiomeSize } from '../Biomes/BiomeSize';
+import {
+  DEFAULT_BIOME_SELECTION_PROFILE,
+  type BiomeSelectionProfile,
+} from '../Biomes/BiomeTypes';
 
 export interface GeneratedChunkData {
   cx: number;
@@ -39,7 +43,8 @@ export class ChunkPipeline {
 
   constructor(
     private readonly seed: number,
-    private readonly biomeSize: BiomeSize
+    private readonly biomeSize: BiomeSize,
+    private readonly biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
   ) {
     this.supported = typeof Worker !== 'undefined';
     if (!this.supported) return;
@@ -117,6 +122,8 @@ export class ChunkPipeline {
         requestId,
         seed: this.seed,
         biomeSize: this.biomeSize,
+        enabledSurfaceBiomes: [...this.biomeSelection.enabledSurfaceBiomes],
+        enabledCavernBiomes: [...this.biomeSelection.enabledCavernBiomes],
         cx,
         cz,
       });

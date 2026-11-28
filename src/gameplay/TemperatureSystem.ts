@@ -5,7 +5,7 @@ import { ArmorManager } from '../player/ArmorManager';
 import { Player } from '../player/Player';
 import { PlayerVitals } from '../player/PlayerVitals';
 import { DayNightCycle } from '../rendering/DayNightCycle';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { World } from '../world/World';
 
 export type TemperatureState = 'Freezing' | 'Chilled' | 'Comfortable' | 'Warm' | 'Overheated';
@@ -29,7 +29,7 @@ export class TemperatureSystem {
     private readonly world: World,
     private readonly player: Player,
     private readonly dayNight: DayNightCycle,
-    private readonly weather: WeatherSystem,
+    private readonly weather: WeatherEnvironment,
     private readonly armor: ArmorManager,
     private readonly vitals: PlayerVitals,
     private readonly audio: AudioManager,

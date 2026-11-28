@@ -1243,6 +1243,39 @@
         font-size: 10px;
         line-height: 1.4;
       }
+      .world-biome-group {
+        margin: -2px 0 12px;
+        padding: 9px 10px;
+        border: 1px solid rgba(203, 213, 225, 0.32);
+        background: rgba(5, 8, 12, 0.42);
+        text-align: left;
+      }
+      .world-biome-heading {
+        margin-bottom: 8px;
+        color: #f8fafc;
+        font-size: 11px;
+        font-weight: 800;
+        text-shadow: 1px 1px #000;
+      }
+      .world-biome-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px 12px;
+      }
+      .world-option.world-biome-option {
+        align-items: center;
+        gap: 7px;
+        margin: 0;
+        font-size: 10px;
+      }
+      .world-option.world-biome-option input {
+        width: 15px;
+        height: 15px;
+      }
+      .world-biome-fallback-hint {
+        margin: -4px 0 14px;
+        line-height: 1.35;
+      }
 
       .voxel-slider {
         display: grid;
@@ -1726,11 +1759,63 @@
           <div id="world-biome-size-root"></div>
         </label>
         <div class="menu-hint world-create-hint">Biome size is fixed for this world. It affects surface and cavern regions, but not terrain shape, caves, or ores.</div>
+        <div class="world-biome-group">
+          <div class="world-biome-heading">Optional Surface Biomes</div>
+          <div class="world-biome-options">
+            <label class="world-option world-biome-option"><input id="world-biome-desert-input" type="checkbox" checked /><span>Desert Dunes</span></label>
+            <label class="world-option world-biome-option"><input id="world-biome-snowy-taiga-input" type="checkbox" checked /><span>Snowy Taiga</span></label>
+            <label class="world-option world-biome-option"><input id="world-biome-alpine-input" type="checkbox" checked /><span>Alpine Peaks</span></label>
+            <label class="world-option world-biome-option"><input id="world-biome-oak-forest-input" type="checkbox" checked /><span>Oak Forest</span></label>
+          </div>
+        </div>
+        <div class="world-biome-group">
+          <div class="world-biome-heading">Optional Cavern Biomes</div>
+          <div class="world-biome-options">
+            <label class="world-option world-biome-option"><input id="world-biome-lush-cavern-input" type="checkbox" checked /><span>Lush Bioluminescent Cavern</span></label>
+            <label class="world-option world-biome-option"><input id="world-biome-geode-cavern-input" type="checkbox" checked /><span>Crystal Geode Hall</span></label>
+          </div>
+        </div>
+        <div class="menu-hint world-biome-fallback-hint">Meadows and Dripstone Depths stay available as baseline biomes when others are off.</div>
         <label class="world-option">
           <input id="world-desert-wildlife-input" type="checkbox" checked />
           <span class="world-option-copy">
             <strong>Desert Wildlife</strong>
             <small>Camels, Scorpions, Snakes, Lizards, and Vultures. Turn this pack off to skip loading and simulating these creatures in this world.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-temperature-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Body Temperature</strong>
+            <small>Cold, heat, weather, shelter, and armor affect movement, exhaustion, and damage. Off skips temperature simulation and its HUD effects.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-water-survival-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Water Survival</strong>
+            <small>Source drinking, bottle filling, rain collection, the water-quality target label, and hydration. Off disables water drinking and hydration; fishing is controlled separately, and Water Breathing remains.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-weather-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Weather and Precipitation</strong>
+            <small>Rain, snow, storms, lightning, weather movement effects, crop watering, and campfire rain protection. Off keeps the world clear and skips precipitation simulation.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-fishing-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Fishing</strong>
+            <small>Rod casting, bobbers, bites, catches, splashes, and fishing feedback. Off skips fishing visuals and simulation; existing fish, rods, water quality, and Water Survival stay available.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-farming-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Farming and Crops</strong>
+            <small>Hoe tilling, planting, hydration, crop growth, harvesting, drying, and trampling. Off disables farm interactions and freezes saved crop plots; breaking farmland still clears a crop above it.</small>
           </span>
         </label>
         <div class="menu-row">
@@ -1778,7 +1863,7 @@
           <span class="key-badge">E / Q</span><span>Inventory / Toss held item</span>
           <span class="key-badge">1–9 / Scroll</span><span>Select hotbar slot</span>
           <span class="key-badge">C / F</span><span>Creative mode / Fly mode</span>
-          <span class="key-badge">T / Y</span><span>Advance time / Cycle weather</span>
+          <span class="key-badge">T / Y</span><span>Advance time / Cycle weather (when enabled)</span>
           <span class="key-badge">[ / ]</span><span>Reverse / advance time continuously</span>
           <span class="key-badge">M / F3</span><span>Mute audio / Debug HUD</span>
           <span class="key-badge">Esc</span><span>Pause or return</span>

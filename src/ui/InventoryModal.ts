@@ -37,7 +37,8 @@ export class InventoryModal {
     atlas: TextureAtlas,
     private readonly armor: ArmorManager,
     onDropOverflow: (stack: ItemStack) => void,
-    onRequestClose: () => void
+    onRequestClose: () => void,
+    private readonly fishingEnabled = true
   ) {
     this.inventory = inventory;
     this.atlas = atlas;
@@ -68,8 +69,11 @@ export class InventoryModal {
     this.modalEl.classList.remove('hidden');
     this.titleEl.textContent =
       gridSize === 3 ? 'Crafting Table (3×3)' : 'Hand Crafting (2×2)';
-    this.recipeHintEl.textContent =
-      gridSize === 3
+    this.recipeHintEl.textContent = !this.fishingEnabled
+      ? gridSize === 3
+        ? 'Fishing is disabled in this world · Fishing Rod recipes remain available · Crystal Fish Tonic and cooked fish still work'
+        : 'Fishing is disabled in this world · Existing fish and rods remain items'
+      : gridSize === 3
         ? 'Fishing Rod: Sticks + Woven Fiber · Crystal Fish + Clean Water → Water-Breathing Tonic · Cook fish in a Furnace or Campfire'
         : 'Fishing: Right-Click open water to cast, then reel when BITE appears · Fresh water has better catches · Large pools only';
 

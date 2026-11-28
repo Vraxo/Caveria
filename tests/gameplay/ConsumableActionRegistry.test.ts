@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ItemId } from '../../src/items/Item';
+import { createSurvivalConsumableRegistry } from '../../src/gameplay/ConsumableActionRegistry';
+import type { StatusEffectManager } from '../../src/gameplay/StatusEffectManager';
+import type { PlayerVitals } from '../../src/player/PlayerVitals';
+import type { AudioManager } from '../../src/audio/AudioManager';
+
+describe('survival consumables with water survival disabled', () => {
+  it('leaves bottled-water items unused and preserves non-hydration tonic effects', () => {
+    const effects = {
+      addEffect: vi.fn(),
+      removeEffect: vi.fn(),
+      notify: vi.fn(),
+      poison: vi.fn(),
+    } as unknown as StatusEffectManager;
+    const vitals = {
+      heal: vi.fn(),
+      eat: vi.fn(),
+    } as unknown as PlayerVitals;
+    const audio = {
+      playDrink: vi.fn(),
+      playMedicineUse: vi.fn(),
+    } as unknown as AudioManager;
+    const consumables = createSurvivalConsumableRegistry(effects, vitals, audio, false);
+
+    expect(consumables.consumeDirect(ItemId.CleanWaterBottle)).toBeNull();
+    expect(consumables.consumeDirect(ItemId.DirtyWaterBottle)).toBeNull();
+    expect(audio.playDrink).not.toHaveBeenCalled();
+
+    expect(consumables.consumeDirect(ItemId.CrystalFishTonic)).not.toBeNull();
+    expect(effects.addEffect).toHaveBeenCalledWith('water-breathing', 180);
+    expect(effects.addEffect).not.toHaveBeenCalledWith('hydrated', expect.any(Number));
+    expect(effects.notify).toHaveBeenCalledWith('Crystal Fish Tonic · Water Breathing');
+    expect(vitals.heal).toHaveBeenCalledWith(4);
+    expect(audio.playDrink).toHaveBeenCalledOnce();
+  });
+});

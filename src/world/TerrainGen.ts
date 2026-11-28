@@ -1,7 +1,7 @@
 import { BlockId } from '../content/BlockId';
 import {
   BIOME_DEFINITIONS,
-  type BiomeDefinitionRegistry,
+  BiomeDefinitionRegistry,
   type CavernBiomeDefinition,
   type SurfaceBiomeDefinition,
 } from '../Biomes/BiomeDefinitions';
@@ -10,7 +10,12 @@ import {
   DEFAULT_BIOME_SIZE,
   type BiomeSize,
 } from '../Biomes/BiomeSize';
-import type { CavernBiome, SurfaceBiome } from '../Biomes/BiomeTypes';
+import {
+  DEFAULT_BIOME_SELECTION_PROFILE,
+  type BiomeSelectionProfile,
+  type CavernBiome,
+  type SurfaceBiome,
+} from '../Biomes/BiomeTypes';
 import { CHUNK_HEIGHT, CHUNK_SIZE, Chunk, SEA_LEVEL } from './Chunk';
 import { SeededNoise } from './Noise';
 import { BiomeDecoratorRegistry } from '../Biomes/BiomeDecoratorRegistry';
@@ -31,13 +36,20 @@ export class TerrainGen {
   private readonly caveNoiseB: SeededNoise;
   private readonly caveBiomeNoise: SeededNoise;
   private readonly oreNoise: SeededNoise;
+  private readonly biomeDefinitions: BiomeDefinitionRegistry;
 
   constructor(
     seed: number,
     private readonly decorators: BiomeDecoratorRegistry = createDefaultBiomeDecoratorRegistry(),
-    private readonly biomeDefinitions: BiomeDefinitionRegistry = BIOME_DEFINITIONS,
-    public readonly biomeSize: BiomeSize = DEFAULT_BIOME_SIZE
+    biomeDefinitions: BiomeDefinitionRegistry = BIOME_DEFINITIONS,
+    public readonly biomeSize: BiomeSize = DEFAULT_BIOME_SIZE,
+    biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
   ) {
+    this.biomeDefinitions = new BiomeDefinitionRegistry(
+      biomeDefinitions.surface,
+      biomeDefinitions.cavern,
+      biomeSelection
+    );
     this.seed = seed;
     this.terrainNoise = new SeededNoise(seed);
     this.tempNoise = new SeededNoise(seed ^ 0x51f2a93d);
@@ -120,6 +132,9 @@ export class TerrainGen {
     const heights = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
     const surfaceBiomes: SurfaceBiomeDefinition[] = new Array(CHUNK_SIZE * CHUNK_SIZE);
     const cavernBiomes: CavernBiomeDefinition[] = new Array(CHUNK_SIZE * CHUNK_SIZE);
+    const coldBiomesEnabled = this.biomeDefinitions.enabledSurfaceBiomes.some((id) =>
+      this.biomeDefinitions.getSurface(id).tags.includes('cold')
+    );
 
     // Pass 1: Surface biome blocks, Deepslate strata, Spaghetti + Cathedral Caverns, Ores, Aquifers
     for (let lz = 0; lz < CHUNK_SIZE; lz++) {
@@ -137,7 +152,10 @@ export class TerrainGen {
         cavernBiomes[colIdx] = cavernBiome;
 
         const isShore = surfaceY <= SEA_LEVEL + 2;
-        const coolShore = isShore && temperatureNoise < -0.1 && !surfaceBiome.tags.includes('cold');
+        const coolShore = coldBiomesEnabled
+          && isShore
+          && temperatureNoise < -0.1
+          && !surfaceBiome.tags.includes('cold');
         const slateBoundary = 25 + Math.floor(this.oreNoise.noise2D(wx * 0.09, wz * 0.09) * 3);
 
         for (let y = 0; y <= Math.max(surfaceY, SEA_LEVEL); y++) {

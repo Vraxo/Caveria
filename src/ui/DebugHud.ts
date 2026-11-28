@@ -1,7 +1,7 @@
 import { Player } from '../player/Player';
 import { VoxelHit } from '../player/Raycaster';
 import { DayNightCycle } from '../rendering/DayNightCycle';
-import { WeatherSystem } from '../rendering/WeatherSystem';
+import type { WeatherEnvironment } from '../rendering/WeatherEnvironment';
 import { MobManager } from '../entities/MobManager';
 import { BLOCKS } from '../content/BlockRegistry';
 import { World } from '../world/World';
@@ -27,7 +27,7 @@ export class DebugHud {
     player: Player,
     world: World,
     dayNight: DayNightCycle,
-    weather: WeatherSystem,
+    weather: WeatherEnvironment,
     mobs: MobManager,
     hit: VoxelHit | null,
     seedLabel: string,
