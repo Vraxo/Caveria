@@ -92,12 +92,17 @@ describe('TexturePacks', () => {
     expect(emptyTiles.size).toBe(0);
     expect(RecordingImage.requestedUrls).toHaveLength(0);
 
-    const subsetTiles = await loadTexturePackTiles({
-      id: 'ocd',
-      name: 'oCd',
-      tiles: [TileIndex.GrassTop, TileIndex.Stone],
-    });
+    const progress: Array<[number, number]> = [];
+    const subsetTiles = await loadTexturePackTiles(
+      {
+        id: 'ocd',
+        name: 'oCd',
+        tiles: [TileIndex.GrassTop, TileIndex.Stone],
+      },
+      (completed, total) => progress.push([completed, total])
+    );
     expect(subsetTiles.size).toBe(2);
+    expect(progress).toEqual([[1, 2], [2, 2]]);
     expect(RecordingImage.requestedUrls).toEqual([
       'texture-packs/ocd/tile-000.png',
       'texture-packs/ocd/tile-003.png',

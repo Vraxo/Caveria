@@ -39,14 +39,18 @@ function imageToCanvas(image: HTMLImageElement): HTMLCanvasElement {
   return canvas;
 }
 
+export type TileLoadProgress = (completed: number, total: number) => void;
+
 export async function loadTileCanvases(
   baseUrl: string = TILES_BASE_URL,
-  tileIndices?: readonly TileIndex[]
+  tileIndices?: readonly TileIndex[],
+  onProgress?: TileLoadProgress
 ): Promise<Map<TileIndex, HTMLCanvasElement>> {
   const tiles = new Map<TileIndex, HTMLCanvasElement>();
   const tileValues =
     tileIndices ??
     Object.values(TileIndex).filter((value): value is TileIndex => typeof value === 'number');
+  let completed = 0;
   await Promise.all(
     tileValues.map(async (tile) => {
       try {
@@ -54,6 +58,9 @@ export async function loadTileCanvases(
         tiles.set(tile, imageToCanvas(image));
       } catch {
         // Missing file: generation falls back for this tile.
+      } finally {
+        completed++;
+        onProgress?.(completed, tileValues.length);
       }
     })
   );

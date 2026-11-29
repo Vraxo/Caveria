@@ -668,16 +668,20 @@ export class Game {
   public async initializeWorld(
     onProgress?: (fraction: number, statusText: string) => void
   ): Promise<void> {
+    onProgress?.(0, 'Initializing gameplay systems...');
     await this.initializeOptionalFeatures();
+    onProgress?.(0.04, 'Preparing initial spawn area...');
     await this.world.generateInitialAreaAsync(
       this.initialSpawnPos.x,
       this.initialSpawnPos.z,
       3,
-      onProgress
+      (fraction, status) => onProgress?.(0.04 + fraction * 0.92, status)
     );
+    onProgress?.(0.98, 'Finalizing world...');
     this.persistence.markSnapshotReady();
     this.atmosphere.update();
     this.renderer.render(this.scene, this.camera);
+    onProgress?.(1, 'Ready');
   }
 
   /** Switches the active texture pack live without reloading the world. */
