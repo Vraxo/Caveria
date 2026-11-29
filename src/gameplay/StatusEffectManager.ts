@@ -33,20 +33,33 @@ export class StatusEffectManager {
     private temperature: TemperatureSystem | null,
     private readonly audio: AudioManager,
     snapshots: StatusEffectSnapshot[] | undefined,
-    private readonly hydrationEnabled = true
+    private readonly hydrationEnabled = true,
+    private readonly effectsEnabled = true
   ) {
     for (const effect of snapshots ?? []) {
-      if (effect.id === 'hydrated' && !this.hydrationEnabled) continue;
+      if (this.effectsEnabled && effect.id === 'hydrated' && !this.hydrationEnabled) continue;
       this.effects.set(effect.id, effect.remaining);
     }
     this.render();
   }
+
+  public get enabled(): boolean { return this.effectsEnabled; }
 
   public attachTemperature(temperature: TemperatureSystem): void {
     this.temperature = temperature;
   }
 
   public update(dt: number, creativeMode: boolean): void {
+    if (!this.effectsEnabled) {
+      this.temperature?.setStatusModifiers(0, 0, false);
+      this.vitals.setExhaustionMultiplier(1);
+      this.vitals.setUnderwaterAirDrainMultiplier(1);
+      if (!creativeMode) this.updateContactHazards(dt);
+      this.updateMessageTimer(dt);
+      this.render();
+      return;
+    }
+
     this.elapsed += dt;
     for (const [id, remaining] of this.effects) {
       const next = remaining - dt;
@@ -68,15 +81,17 @@ export class StatusEffectManager {
       this.updatePeriodicEffects(dt);
       this.updateContactHazards(dt);
     }
-    if (this.messageTimer > 0) {
-      this.messageTimer -= dt;
-      if (this.messageTimer <= 0) this.messageEl.classList.remove('visible');
-    }
+    this.updateMessageTimer(dt);
     this.render();
   }
 
   public drinkWater(quality: WaterQuality): void {
     if (!this.hydrationEnabled) return;
+    if (!this.effectsEnabled) {
+      this.audio.playDrink();
+      this.notify('Water consumed · Status effects are disabled');
+      return;
+    }
     const hydratedSeconds = quality === 'fresh' ? 140 : quality === 'murky' ? 80 : 50;
     this.addEffect('hydrated', hydratedSeconds);
     if (quality === 'murky') {
@@ -94,6 +109,7 @@ export class StatusEffectManager {
   }
 
   public poison(seconds: number): boolean {
+    if (!this.effectsEnabled) return false;
     if (this.has('antidote')) {
       this.notify('Antidote neutralized the poison.');
       return false;
@@ -110,16 +126,27 @@ export class StatusEffectManager {
   public get cameraSway(): number {
     return this.has('nausea') ? Math.sin(this.elapsed * 2.1) * 0.018 + Math.sin(this.elapsed * 0.73) * 0.01 : 0;
   }
-  public has(id: StatusEffectId): boolean { return (this.effects.get(id) ?? 0) > 0; }
-  public removeEffect(id: StatusEffectId): void { this.effects.delete(id); }
+  public has(id: StatusEffectId): boolean {
+    return this.effectsEnabled
+      && (id !== 'hydrated' || this.hydrationEnabled)
+      && (this.effects.get(id) ?? 0) > 0;
+  }
+  public removeEffect(id: StatusEffectId): boolean { return this.effects.delete(id); }
 
   public snapshots(): StatusEffectSnapshot[] {
     return [...this.effects].map(([id, remaining]) => ({ id, remaining }));
   }
 
-  public addEffect(id: StatusEffectId, seconds: number): void {
-    if (id === 'hydrated' && !this.hydrationEnabled) return;
+  public addEffect(id: StatusEffectId, seconds: number): boolean {
+    if (!this.effectsEnabled || (id === 'hydrated' && !this.hydrationEnabled)) return false;
     this.effects.set(id, Math.max(this.effects.get(id) ?? 0, seconds));
+    return true;
+  }
+
+  private updateMessageTimer(dt: number): void {
+    if (this.messageTimer <= 0) return;
+    this.messageTimer -= dt;
+    if (this.messageTimer <= 0) this.messageEl.classList.remove('visible');
   }
 
   private updateColdExposure(dt: number): void {
@@ -187,13 +214,15 @@ export class StatusEffectManager {
 
   private render(): void {
     this.hudEl.replaceChildren();
-    for (const [id, remaining] of this.effects) {
-      const info = STATUS_EFFECT_DEFINITIONS[id];
-      const effect = document.createElement('div');
-      effect.className = `status-effect ${info.beneficial ? 'beneficial' : 'harmful'}`;
-      effect.textContent = `${info.icon} ${info.name} ${Math.ceil(remaining)}s`;
-      this.hudEl.append(effect);
+    if (this.effectsEnabled) {
+      for (const [id, remaining] of this.effects) {
+        const info = STATUS_EFFECT_DEFINITIONS[id];
+        const effect = document.createElement('div');
+        effect.className = `status-effect ${info.beneficial ? 'beneficial' : 'harmful'}`;
+        effect.textContent = `${info.icon} ${info.name} ${Math.ceil(remaining)}s`;
+        this.hudEl.append(effect);
+      }
     }
-    this.hudEl.classList.toggle('hidden', this.effects.size === 0);
+    this.hudEl.classList.toggle('hidden', !this.effectsEnabled || this.effects.size === 0);
   }
 }

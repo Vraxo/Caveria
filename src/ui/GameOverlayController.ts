@@ -163,6 +163,15 @@ export class GameOverlayController {
   private readonly worldFallDamageEl = document.getElementById(
     'world-fall-damage-input'
   ) as HTMLInputElement;
+  private readonly worldStatusEffectsEl = document.getElementById(
+    'world-status-effects-input'
+  ) as HTMLInputElement;
+  private readonly worldLootDropsEl = document.getElementById(
+    'world-loot-drops-input'
+  ) as HTMLInputElement;
+  private readonly worldAmbienceEl = document.getElementById(
+    'world-ambience-input'
+  ) as HTMLInputElement;
   private readonly surfaceBiomeInputs: ReadonlyArray<readonly [SurfaceBiome, HTMLInputElement]> = [
     ['Desert Dunes', document.getElementById('world-biome-desert-input') as HTMLInputElement],
     ['Snowy Taiga', document.getElementById('world-biome-snowy-taiga-input') as HTMLInputElement],
@@ -723,6 +732,9 @@ export class GameOverlayController {
     featureProfile = setMechanicEnabled(featureProfile, 'crafting', this.worldCraftingEl.checked);
     featureProfile = setMechanicEnabled(featureProfile, 'chest-storage', this.worldChestStorageEl.checked);
     featureProfile = setMechanicEnabled(featureProfile, 'creative-mode', this.worldCreativeModeEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'status-effects', this.worldStatusEffectsEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'loot-drops', this.worldLootDropsEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'world-ambience', this.worldAmbienceEl.checked);
     for (const [biomeId, input] of this.surfaceBiomeInputs) {
       featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);
     }

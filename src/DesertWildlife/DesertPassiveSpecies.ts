@@ -79,7 +79,15 @@ export function createCamelSpecies({
     onDeath: (camel) => {
       for (const stack of camel.state.storage ?? []) {
         if (!stack) continue;
-        drops.spawnDrop(camel.position.x, camel.position.y + 0.8, camel.position.z, { ...stack });
+        drops.spawnDrop(
+          camel.position.x,
+          camel.position.y + 0.8,
+          camel.position.z,
+          { ...stack },
+          undefined,
+          0.35,
+          'contents'
+        );
       }
       camel.state.storage?.fill(null);
     },

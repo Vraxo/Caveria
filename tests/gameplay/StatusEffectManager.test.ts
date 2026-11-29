@@ -107,4 +107,49 @@ describe('StatusEffectManager hydration feature', () => {
 
     expect(manager.has('hydrated')).toBe(true);
   });
+
+  it('freezes and preserves saved timed effects while still applying contact damage', () => {
+    installDocumentMock();
+    const snapshots = [
+      { id: 'poisoned' as const, remaining: 12 },
+      { id: 'water-breathing' as const, remaining: 30 },
+      { id: 'regeneration' as const, remaining: 7 },
+    ];
+    const vitals = {
+      setExhaustionMultiplier: vi.fn(),
+      setUnderwaterAirDrainMultiplier: vi.fn(),
+      damageNonLethal: vi.fn(),
+      damage: vi.fn(),
+      heal: vi.fn(),
+      addExhaustion: vi.fn(),
+    } as unknown as PlayerVitals;
+    const temperature = { setStatusModifiers: vi.fn() };
+    const manager = new StatusEffectManager(
+      { getBlock: () => BlockId.Cactus } as unknown as World,
+      { position: { x: 0, y: 0, z: 0 } } as unknown as Player,
+      vitals,
+      temperature as never,
+      { playDrink: vi.fn() } as unknown as AudioManager,
+      snapshots,
+      true,
+      false
+    );
+
+    expect(manager.enabled).toBe(false);
+    expect(manager.has('poisoned')).toBe(false);
+    expect(manager.addEffect('nausea', 20)).toBe(false);
+    expect(manager.poison(15)).toBe(false);
+    manager.update(5, false);
+
+    expect(manager.snapshots()).toEqual(snapshots);
+    expect(vitals.damageNonLethal).not.toHaveBeenCalled();
+    expect(vitals.heal).not.toHaveBeenCalled();
+    expect(vitals.setExhaustionMultiplier).toHaveBeenCalledWith(1);
+    expect(vitals.setUnderwaterAirDrainMultiplier).toHaveBeenCalledWith(1);
+    expect(temperature.setStatusModifiers).toHaveBeenCalledWith(0, 0, false);
+    expect(vitals.damage).toHaveBeenCalledWith(1, 'environment');
+
+    expect(manager.removeEffect('poisoned')).toBe(true);
+    expect(manager.snapshots()).toEqual(snapshots.slice(1));
+  });
 });

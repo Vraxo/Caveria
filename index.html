@@ -2125,10 +2125,10 @@
           <summary class="world-section-summary">
             <span class="world-section-copy">
               <strong>Gameplay Systems</strong>
-              <small>Toggle survival rules, activities, crafting and storage, creatures, and mode access.</small>
+              <small>Toggle survival rules, activities, loot, ambience, crafting and storage, creatures, and mode access.</small>
             </span>
             <span class="world-section-actions">
-              <span class="world-settings-count" data-option-count="world-gameplay-options">17 / 17 on</span>
+              <span class="world-settings-count" data-option-count="world-gameplay-options">20 / 20 on</span>
               <span class="world-disclosure-mark" aria-hidden="true"></span>
             </span>
           </summary>
@@ -2137,7 +2137,7 @@
               <summary class="world-option-category-summary">
                 <span class="world-category-title">Survival &amp; Environment</span>
                 <span class="world-section-actions">
-                  <span class="world-settings-count" data-option-count="world-survival-options">7 / 7 on</span>
+                  <span class="world-settings-count" data-option-count="world-survival-options">8 / 8 on</span>
                   <span class="world-disclosure-mark" aria-hidden="true"></span>
                 </span>
               </summary>
@@ -2153,7 +2153,7 @@
                   <input id="world-water-survival-input" type="checkbox" checked />
                   <span class="world-option-copy">
                     <strong>Water Survival</strong>
-                    <small>Source drinking, bottle filling, rain collection, the water-quality target label, and hydration. Off disables water drinking and hydration; fishing is controlled separately, and Water Breathing remains.</small>
+                    <small>Source drinking, bottle filling, rain collection, the water-quality target label, and hydration. Off disables water drinking and hydration; fishing is separate, and Water Breathing follows the Status Effects option.</small>
                   </span>
                 </label>
                 <label class="world-option">
@@ -2191,6 +2191,13 @@
                     <small>Hard landings can hurt or kill. Off prevents impact damage while leaving falling, movement, landing sounds, and other damage sources unchanged.</small>
                   </span>
                 </label>
+                <label class="world-option">
+                  <input id="world-status-effects-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Status Effects and Potions</strong>
+                    <small>Timed poison, regeneration, warmth, hydration, nausea, and Water Breathing effects. Off freezes saved durations, blocks new timed effects, and hides their HUD; direct healing and one-time cures still work while timed bonuses are ignored.</small>
+                  </span>
+                </label>
               </div>
             </details>
 
@@ -2222,6 +2229,32 @@
                   <span class="world-option-copy">
                     <strong>Beds, Sleep, and Respawn</strong>
                     <small>Place beds, sleep through the night, and set a bed respawn point. Off disables bed placement, sleeping, and bed respawn; saved beds remain dormant and can still be broken for a bed item.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
+                <span class="world-category-title">Loot &amp; World Ambience</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-loot-ambience-options">2 / 2 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-loot-ambience-options">
+                <label class="world-option">
+                  <input id="world-loot-drops-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Loot and Dropped Items</strong>
+                    <small>Block, creature, crop, and creature-resource drops. Off prevents new loot drops, while player-tossed items, fishing catches, recovered arrows, container contents, and existing dropped items remain available.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-ambience-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>World Ambience</strong>
+                    <small>Wind, rain, birds, cave drips, crickets, underwater bubbles, and thunder audio. Off silences the ambient soundscape; other sound effects, weather simulation, and visuals remain unchanged.</small>
                   </span>
                 </label>
               </div>

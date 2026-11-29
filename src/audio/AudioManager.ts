@@ -28,6 +28,7 @@ export class AudioManager {
     this.engine.setWorldAudioActive(active);
     this.ambience.setActive(active);
   }
+  public setWorldAmbienceEnabled(enabled: boolean): void { this.ambience.setEnabled(enabled); }
   public setMuted(muted: boolean): void { this.engine.setMuted(muted); }
   public toggleMute(): boolean { return this.engine.toggleMute(); }
   public setSfxVolume(percent: number): void { this.engine.setSfxVolume(percent); }
