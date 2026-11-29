@@ -21,6 +21,8 @@ describe('WorldFeatureProfile', () => {
       DEFAULT_WORLD_FEATURE_PROFILE
     );
     expect(isMobPackEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'desert-wildlife')).toBe(true);
+    expect(isMobPackEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'surface-wildlife')).toBe(true);
+    expect(isMobPackEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'cavern-creatures')).toBe(true);
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'temperature')).toBe(true);
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'water-survival')).toBe(true);
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'weather')).toBe(true);
@@ -30,20 +32,22 @@ describe('WorldFeatureProfile', () => {
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'hunger')).toBe(true);
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'air-survival')).toBe(true);
     expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'fall-damage')).toBe(true);
+    expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'day-night')).toBe(true);
+    expect(isMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'combat')).toBe(true);
     expect(isSurfaceBiomeEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'Desert Dunes')).toBe(true);
     expect(isCavernBiomeEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'Crystal Geode Hall')).toBe(true);
   });
 
   it('round-trips explicit empty and selected choices through versioned URLs', () => {
     const baselineOnly = parseWorldFeatureProfile(new URLSearchParams(
-      'featureProfileVersion=11&mobPacks=&mechanics=&surfaceBiomes=&cavernBiomes='
+      'featureProfileVersion=12&mobPacks=&mechanics=&surfaceBiomes=&cavernBiomes='
     ));
     expect(baselineOnly.enabledMobPacks).toEqual([]);
     expect(baselineOnly.enabledMechanics).toEqual([]);
     expect(baselineOnly.enabledSurfaceBiomes).toEqual(['Meadows']);
     expect(baselineOnly.enabledCavernBiomes).toEqual(['Dripstone Depths']);
     expect(serializeWorldFeatureProfile(baselineOnly)).toEqual({
-      featureProfileVersion: '11',
+      featureProfileVersion: '12',
       mobPacks: '',
       mechanics: '',
       surfaceBiomes: 'Meadows',
@@ -51,27 +55,27 @@ describe('WorldFeatureProfile', () => {
     });
 
     const selected = parseWorldFeatureProfile(new URLSearchParams(
-      'featureProfileVersion=11&mobPacks=desert-wildlife'
-      + '&mechanics=temperature,water-survival,weather,fishing,farming,beds,hunger,air-survival,fall-damage'
+      'featureProfileVersion=12&mobPacks=desert-wildlife,surface-wildlife,cavern-creatures'
+      + '&mechanics=temperature,water-survival,weather,fishing,farming,beds,hunger,air-survival,fall-damage,day-night,combat'
       + '&surfaceBiomes=Desert%20Dunes,Alpine%20Peaks'
       + '&cavernBiomes=Crystal%20Geode%20Hall'
     ));
     expect(selected.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Alpine Peaks', 'Meadows']);
     expect(selected.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
     expect(serializeWorldFeatureProfile(selected)).toEqual({
-      featureProfileVersion: '11',
-      mobPacks: 'desert-wildlife',
-      mechanics: 'temperature,water-survival,weather,fishing,farming,beds,hunger,air-survival,fall-damage',
+      featureProfileVersion: '12',
+      mobPacks: 'desert-wildlife,surface-wildlife,cavern-creatures',
+      mechanics: 'temperature,water-survival,weather,fishing,farming,beds,hunger,air-survival,fall-damage,day-night,combat',
       surfaceBiomes: 'Desert Dunes,Alpine Peaks,Meadows',
       cavernBiomes: 'Crystal Geode Hall,Dripstone Depths',
     });
   });
 
-  it('defaults omitted URL categories but preserves v11 explicit empty lists', () => {
+  it('adds new packs and mechanics when migrating v11 URLs while defaulting omitted categories', () => {
     const profile = parseWorldFeatureProfile(new URLSearchParams(
       'featureProfileVersion=11&mobPacks='
     ));
-    expect(profile.enabledMobPacks).toEqual([]);
+    expect(profile.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
     expect(profile.enabledMechanics).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledMechanics);
     expect(profile.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(profile.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
@@ -80,8 +84,8 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=4&mobPacks=&mechanics=water-survival'
       + '&surfaceBiomes=Desert%20Dunes&cavernBiomes=Crystal%20Geode%20Hall'
     ));
-    expect(oldV4Url.enabledMobPacks).toEqual([]);
-    expect(oldV4Url.enabledMechanics).toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV4Url.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
+    expect(oldV4Url.enabledMechanics).toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV4Url.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Meadows']);
     expect(oldV4Url.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
 
@@ -89,7 +93,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=5&mobPacks=&mechanics=temperature,weather'
       + '&surfaceBiomes=Alpine%20Peaks&cavernBiomes=Crystal%20Geode%20Hall'
     ));
-    expect(oldV5Url.enabledMechanics).toEqual(['temperature', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV5Url.enabledMechanics).toEqual(['temperature', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV5Url.enabledSurfaceBiomes).toEqual(['Alpine Peaks', 'Meadows']);
     expect(oldV5Url.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
 
@@ -97,7 +101,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=6&mobPacks=&mechanics=temperature,fishing'
       + '&surfaceBiomes=Oak%20Forest&cavernBiomes=Lush%20Bioluminescent%20Cavern'
     ));
-    expect(oldV6Url.enabledMechanics).toEqual(['temperature', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV6Url.enabledMechanics).toEqual(['temperature', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV6Url.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
     expect(oldV6Url.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
@@ -106,7 +110,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=7&mobPacks=&mechanics=temperature,farming'
       + '&surfaceBiomes=Alpine%20Peaks&cavernBiomes=Crystal%20Geode%20Hall'
     ));
-    expect(oldV7Url.enabledMechanics).toEqual(['temperature', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV7Url.enabledMechanics).toEqual(['temperature', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV7Url.enabledSurfaceBiomes).toEqual(['Alpine Peaks', 'Meadows']);
     expect(oldV7Url.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
 
@@ -114,7 +118,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=8&mobPacks=&mechanics=temperature'
       + '&surfaceBiomes=Oak%20Forest&cavernBiomes=Lush%20Bioluminescent%20Cavern'
     ));
-    expect(oldV8Url.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV8Url.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV8Url.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
     expect(oldV8Url.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
@@ -123,7 +127,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=9&mobPacks=&mechanics=temperature,hunger'
       + '&surfaceBiomes=Snowy%20Taiga&cavernBiomes=Crystal%20Geode%20Hall'
     ));
-    expect(oldV9Url.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+    expect(oldV9Url.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV9Url.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
     expect(oldV9Url.enabledCavernBiomes)
       .toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
@@ -132,7 +136,7 @@ describe('WorldFeatureProfile', () => {
       'featureProfileVersion=10&mobPacks=&mechanics=temperature,air-survival'
       + '&surfaceBiomes=Snowy%20Taiga&cavernBiomes=Dripstone%20Depths'
     ));
-    expect(oldV10Url.enabledMechanics).toEqual(['temperature', 'air-survival', 'fall-damage']);
+    expect(oldV10Url.enabledMechanics).toEqual(['temperature', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(oldV10Url.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
     expect(oldV10Url.enabledCavernBiomes).toEqual(['Dripstone Depths']);
   });
@@ -140,8 +144,11 @@ describe('WorldFeatureProfile', () => {
   it('migrates profile v1 mob choices and enables later features by default', () => {
     const migrated = normalizeWorldFeatureProfile({ version: 1, enabledMobPacks: [] });
     expect(migrated.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
-    expect(migrated.enabledMobPacks).toEqual([]);
-    expect(migrated.enabledMechanics).toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(migrated.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
+    expect(migrated.enabledMechanics).toEqual([
+      'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds',
+      'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat',
+    ]);
     expect(migrated.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(migrated.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
   });
@@ -153,7 +160,7 @@ describe('WorldFeatureProfile', () => {
       enabledMechanics: [],
     });
     expect(migratedV2.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migratedV2.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
 
     const migratedV3 = normalizeWorldFeatureProfile({
@@ -161,9 +168,9 @@ describe('WorldFeatureProfile', () => {
       enabledMobPacks: [],
       enabledMechanics: ['water-survival'],
     });
-    expect(migratedV3.enabledMobPacks).toEqual([]);
+    expect(migratedV3.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
     expect(migratedV3.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migratedV3.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(migratedV3.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
   });
@@ -177,7 +184,7 @@ describe('WorldFeatureProfile', () => {
       enabledCavernBiomes: ['Crystal Geode Hall'],
     });
     expect(migrated.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Meadows']);
     expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
   });
@@ -191,7 +198,7 @@ describe('WorldFeatureProfile', () => {
       enabledCavernBiomes: ['Crystal Geode Hall'],
     });
     expect(migrated.enabledMechanics)
-      .toEqual(['temperature', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['temperature', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Alpine Peaks', 'Meadows']);
     expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
   });
@@ -204,7 +211,7 @@ describe('WorldFeatureProfile', () => {
       enabledSurfaceBiomes: ['Snowy Taiga'],
       enabledCavernBiomes: ['Lush Bioluminescent Cavern'],
     });
-    expect(migrated.enabledMechanics).toEqual(['temperature', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(migrated.enabledMechanics).toEqual(['temperature', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
     expect(migrated.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
@@ -218,7 +225,7 @@ describe('WorldFeatureProfile', () => {
       enabledSurfaceBiomes: ['Snowy Taiga'],
       enabledCavernBiomes: ['Lush Bioluminescent Cavern'],
     });
-    expect(migrated.enabledMechanics).toEqual(['temperature', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(migrated.enabledMechanics).toEqual(['temperature', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
     expect(migrated.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
@@ -232,7 +239,7 @@ describe('WorldFeatureProfile', () => {
       enabledSurfaceBiomes: ['Oak Forest'],
       enabledCavernBiomes: ['Crystal Geode Hall'],
     });
-    expect(migrated.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+    expect(migrated.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
     expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
   });
@@ -245,7 +252,7 @@ describe('WorldFeatureProfile', () => {
       enabledSurfaceBiomes: ['Oak Forest'],
       enabledCavernBiomes: ['Crystal Geode Hall'],
     });
-    expect(migrated.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+    expect(migrated.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
     expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
   });
@@ -259,7 +266,25 @@ describe('WorldFeatureProfile', () => {
       enabledCavernBiomes: ['Crystal Geode Hall'],
     });
     expect(migrated.enabledMechanics)
-      .toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(migrated.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
+    expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
+  });
+
+  it('migrates v11 pack and mechanic choices while enabling v12 features by default', () => {
+    const migrated = normalizeWorldFeatureProfile({
+      version: 11,
+      enabledMobPacks: ['desert-wildlife'],
+      enabledMechanics: ['temperature', 'fall-damage'],
+      enabledSurfaceBiomes: ['Oak Forest'],
+      enabledCavernBiomes: ['Crystal Geode Hall'],
+    });
+    expect(migrated.enabledMobPacks).toEqual([
+      'desert-wildlife', 'surface-wildlife', 'cavern-creatures',
+    ]);
+    expect(migrated.enabledMechanics).toEqual([
+      'temperature', 'fall-damage', 'day-night', 'combat',
+    ]);
     expect(migrated.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
     expect(migrated.enabledCavernBiomes).toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
   });
@@ -301,6 +326,8 @@ describe('WorldFeatureProfile', () => {
       'desert-wildlife',
       false
     );
+    const noSurfaceWildlife = setMobPackEnabled(noWildlife, 'surface-wildlife', false);
+    const noCoreCreatures = setMobPackEnabled(noSurfaceWildlife, 'cavern-creatures', false);
     const noTemperature = setMechanicEnabled(noWildlife, 'temperature', false);
     const noWaterSurvival = setMechanicEnabled(noTemperature, 'water-survival', false);
     const noWeather = setMechanicEnabled(noWaterSurvival, 'weather', false);
@@ -310,29 +337,35 @@ describe('WorldFeatureProfile', () => {
     const noHunger = setMechanicEnabled(noBeds, 'hunger', false);
     const noAirSurvival = setMechanicEnabled(noHunger, 'air-survival', false);
     const noFallDamage = setMechanicEnabled(noAirSurvival, 'fall-damage', false);
-    const noDesert = setSurfaceBiomeEnabled(noFallDamage, 'Desert Dunes', false);
+    const noDayNight = setMechanicEnabled(noFallDamage, 'day-night', false);
+    const noCombat = setMechanicEnabled(noDayNight, 'combat', false);
+    const noDesert = setSurfaceBiomeEnabled(noCombat, 'Desert Dunes', false);
     const noGeode = setCavernBiomeEnabled(noDesert, 'Crystal Geode Hall', false);
     const attemptedNoFallback = setSurfaceBiomeEnabled(noGeode, 'Meadows', false);
 
-    expect(noWildlife.enabledMobPacks).toEqual([]);
+    expect(noWildlife.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
+    expect(noSurfaceWildlife.enabledMobPacks).toEqual(['cavern-creatures']);
+    expect(noCoreCreatures.enabledMobPacks).toEqual([]);
     expect(noWildlife.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(noTemperature.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
-    expect(noWaterSurvival.enabledMechanics).toEqual(['weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
-    expect(noWeather.enabledMechanics).toEqual(['fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
-    expect(noFishing.enabledMechanics).toEqual(['farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
-    expect(noFarming.enabledMechanics).toEqual(['beds', 'hunger', 'air-survival', 'fall-damage']);
-    expect(noBeds.enabledMechanics).toEqual(['hunger', 'air-survival', 'fall-damage']);
-    expect(noHunger.enabledMechanics).toEqual(['air-survival', 'fall-damage']);
-    expect(noAirSurvival.enabledMechanics).toEqual(['fall-damage']);
-    expect(noFallDamage.enabledMechanics).toEqual([]);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noWaterSurvival.enabledMechanics).toEqual(['weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noWeather.enabledMechanics).toEqual(['fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noFishing.enabledMechanics).toEqual(['farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noFarming.enabledMechanics).toEqual(['beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noBeds.enabledMechanics).toEqual(['hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noHunger.enabledMechanics).toEqual(['air-survival', 'fall-damage', 'day-night', 'combat']);
+    expect(noAirSurvival.enabledMechanics).toEqual(['fall-damage', 'day-night', 'combat']);
+    expect(noFallDamage.enabledMechanics).toEqual(['day-night', 'combat']);
+    expect(noDayNight.enabledMechanics).toEqual(['combat']);
+    expect(noCombat.enabledMechanics).toEqual([]);
     expect(noDesert.enabledSurfaceBiomes).toEqual([
       'Snowy Taiga', 'Alpine Peaks', 'Oak Forest', 'Meadows',
     ]);
     expect(noGeode.enabledCavernBiomes).toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
     expect(attemptedNoFallback.enabledSurfaceBiomes).toContain('Meadows');
     expect(DEFAULT_WORLD_FEATURE_PROFILE.enabledMechanics)
-      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage', 'day-night', 'combat']);
     expect(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes)
       .toEqual(['Desert Dunes', 'Snowy Taiga', 'Alpine Peaks', 'Oak Forest', 'Meadows']);
   });

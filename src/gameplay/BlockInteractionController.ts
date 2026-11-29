@@ -41,6 +41,7 @@ interface BlockInteractionDependencies {
   mobs: MobManager;
   vitals: PlayerVitals;
   arrows: ArrowProjectileManager;
+  combatEnabled: boolean;
   useRegistry: UseInteractionRegistry;
   blockBreakRegistry: BlockBreakBehaviorRegistry;
   blockSupportRegistry: BlockSupportRegistry;
@@ -66,6 +67,7 @@ export class BlockInteractionController {
   private readonly mobs: MobManager;
   private readonly vitals: PlayerVitals;
   private readonly arrows: ArrowProjectileManager;
+  private readonly combatEnabled: boolean;
   private readonly useRegistry: UseInteractionRegistry;
   private readonly blockBreakRegistry: BlockBreakBehaviorRegistry;
   private readonly blockSupportRegistry: BlockSupportRegistry;
@@ -101,6 +103,7 @@ export class BlockInteractionController {
     this.mobs = deps.mobs;
     this.vitals = deps.vitals;
     this.arrows = deps.arrows;
+    this.combatEnabled = deps.combatEnabled;
     this.useRegistry = deps.useRegistry;
     this.blockBreakRegistry = deps.blockBreakRegistry;
     this.blockSupportRegistry = deps.blockSupportRegistry;
@@ -132,8 +135,9 @@ export class BlockInteractionController {
     this.highlight.update(this.mobTarget ? null : this.hit);
     this.mobTargetEl.classList.toggle('hidden', !this.mobTarget);
     if (this.mobTarget) {
-      this.mobTargetEl.textContent =
-        `${this.mobTarget.name}  ${'♥'.repeat(this.mobTarget.health)}${'♡'.repeat(this.mobTarget.maxHealth - this.mobTarget.health)}`;
+      this.mobTargetEl.textContent = this.combatEnabled
+        ? `${this.mobTarget.name}  ${'♥'.repeat(this.mobTarget.health)}${'♡'.repeat(this.mobTarget.maxHealth - this.mobTarget.health)}`
+        : `${this.mobTarget.name} · Combat disabled`;
     }
   }
 
@@ -151,7 +155,8 @@ export class BlockInteractionController {
 
     if (this.mobTarget) {
       this.cancelMining();
-      if (this.input.consumeMousePress(0) && this.miningCooldown <= 0) {
+      const attackPressed = this.input.consumeMousePress(0);
+      if (attackPressed && this.combatEnabled && this.miningCooldown <= 0) {
         this.heldItemView.triggerSwing();
         const held = this.hotbar.selectedStack;
         if (this.mobs.damage(this.mobTarget, getAttackDamage(held), this.player.getForwardDirection())) {
@@ -277,6 +282,10 @@ export class BlockInteractionController {
   }
 
   private updateBow(dt: number, creativeMode: boolean): boolean {
+    if (!this.combatEnabled) {
+      if (this.bowDrawing) this.cancelBowDraw();
+      return false;
+    }
     const held = this.hotbar.selectedStack;
     if (held?.id !== ItemId.Bow) {
       if (this.bowDrawing) this.cancelBowDraw();

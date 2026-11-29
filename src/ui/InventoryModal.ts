@@ -139,7 +139,13 @@ export class InventoryModal {
     for (let i = 0; i < this.craftSlots.length; i++) {
       const slotEl = document.createElement('div');
       slotEl.className = 'inv-slot';
-      renderItemStackIntoSlot(slotEl, this.craftSlots[i], this.atlas);
+      renderItemStackIntoSlot(
+        slotEl,
+        this.craftSlots[i],
+        this.atlas,
+        undefined,
+        this.armor.combatEnabled
+      );
       slotEl.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         positionCursorStack(this.cursorEl, e);
@@ -159,7 +165,13 @@ export class InventoryModal {
 
     // 2. Crafting output preview
     const matched = matchCraftingGrid(this.craftSlots, this.gridSize);
-    renderItemStackIntoSlot(this.craftOutputEl, matched, this.atlas);
+    renderItemStackIntoSlot(
+      this.craftOutputEl,
+      matched,
+      this.atlas,
+      undefined,
+      this.armor.combatEnabled
+    );
     this.craftOutputEl.classList.toggle('craft-ready', matched !== null);
 
     // 3. Equipped armor
@@ -170,7 +182,13 @@ export class InventoryModal {
     for (let i = HOTBAR_SIZE; i < TOTAL_INVENTORY_SLOTS; i++) {
       const slotEl = document.createElement('div');
       slotEl.className = 'inv-slot';
-      renderItemStackIntoSlot(slotEl, this.inventory.getSlot(i), this.atlas);
+      renderItemStackIntoSlot(
+        slotEl,
+        this.inventory.getSlot(i),
+        this.atlas,
+        undefined,
+        this.armor.combatEnabled
+      );
       slotEl.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         positionCursorStack(this.cursorEl, e);
@@ -192,7 +210,13 @@ export class InventoryModal {
     for (let i = 0; i < HOTBAR_SIZE; i++) {
       const slotEl = document.createElement('div');
       slotEl.className = 'inv-slot';
-      renderItemStackIntoSlot(slotEl, this.inventory.getSlot(i), this.atlas, String(i + 1));
+      renderItemStackIntoSlot(
+        slotEl,
+        this.inventory.getSlot(i),
+        this.atlas,
+        String(i + 1),
+        this.armor.combatEnabled
+      );
       slotEl.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         positionCursorStack(this.cursorEl, e);
@@ -212,7 +236,13 @@ export class InventoryModal {
     // 6. Floating cursor stack
     if (this.cursorStack && this.cursorStack.count > 0) {
       this.cursorEl.classList.remove('hidden');
-      renderItemStackIntoSlot(this.cursorEl, this.cursorStack, this.atlas);
+      renderItemStackIntoSlot(
+        this.cursorEl,
+        this.cursorStack,
+        this.atlas,
+        undefined,
+        this.armor.combatEnabled
+      );
     } else {
       this.cursorEl.classList.add('hidden');
     }
@@ -220,11 +250,20 @@ export class InventoryModal {
 
   private renderArmorSlots(): void {
     this.armorGridEl.innerHTML = '';
-    this.armorBonusEl.textContent = this.armor.hasFullChitinSet
-      ? 'Full Chitin set: 45% less Crawler knockback'
-      : this.armor.hasFullGoldSet
-        ? 'Full Gold set: cold-weather resistance'
-        : `${this.armor.armorPoints}/${MAX_ARMOR_POINTS} protection`;
+    if (!this.armor.combatEnabled) {
+      const setBonus = this.armor.hasFullChitinSet
+        ? 'Chitin still insulates against temperature.'
+        : this.armor.hasFullGoldSet
+          ? 'Gold still resists cold weather.'
+          : 'Armor remains wearable for environmental effects.';
+      this.armorBonusEl.textContent = `Combat protection is off. ${setBonus}`;
+    } else {
+      this.armorBonusEl.textContent = this.armor.hasFullChitinSet
+        ? 'Full Chitin set: 45% less Crawler knockback'
+        : this.armor.hasFullGoldSet
+          ? 'Full Gold set: cold-weather resistance'
+          : `${this.armor.armorPoints}/${MAX_ARMOR_POINTS} protection`;
+    }
     for (const slot of ARMOR_SLOTS) {
       const wrapper = document.createElement('div');
       wrapper.className = 'armor-slot-wrap';
@@ -232,7 +271,13 @@ export class InventoryModal {
       slotEl.className = 'inv-slot';
       const equipped = this.armor.get(slot);
       slotEl.classList.toggle('armor-slot-equipped', equipped !== null);
-      renderItemStackIntoSlot(slotEl, equipped, this.atlas);
+      renderItemStackIntoSlot(
+        slotEl,
+        equipped,
+        this.atlas,
+        undefined,
+        this.armor.combatEnabled
+      );
       if (!equipped) slotEl.title = `Equip ${slot}`;
       slotEl.addEventListener('pointerdown', (event) => {
         event.preventDefault();

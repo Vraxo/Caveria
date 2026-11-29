@@ -9,13 +9,18 @@ import {
   type SurfaceBiome,
 } from '../Biomes/BiomeTypes';
 
-export const WORLD_FEATURE_PROFILE_VERSION = 11 as const;
+export const WORLD_FEATURE_PROFILE_VERSION = 12 as const;
 
-export const MOB_PACK_IDS = ['desert-wildlife'] as const;
+export const MOB_PACK_IDS = [
+  'desert-wildlife',
+  'surface-wildlife',
+  'cavern-creatures',
+] as const;
 export type MobPackId = typeof MOB_PACK_IDS[number];
 
 export const MECHANIC_IDS = [
-  'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage',
+  'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival',
+  'fall-damage', 'day-night', 'combat',
 ] as const;
 export type MechanicId = typeof MECHANIC_IDS[number];
 
@@ -30,6 +35,9 @@ const V9_MECHANIC_IDS = ['temperature', 'water-survival', 'weather', 'fishing', 
 const V10_MECHANIC_IDS = [
   'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival',
 ] as const;
+const V11_MECHANIC_IDS = [...V10_MECHANIC_IDS, 'fall-damage'] as const;
+const PRE_V12_MOB_PACK_IDS = ['desert-wildlife'] as const;
+const NEW_MOB_PACK_IDS = ['surface-wildlife', 'cavern-creatures'] as const;
 
 /** Per-world content, biome, and mechanic choices; part of world identity, not a user preference. */
 export interface WorldFeatureProfile extends BiomeSelectionProfile {
@@ -63,6 +71,27 @@ function filterIds<TId extends string>(
   return allowed.filter((id) => selected.has(id));
 }
 
+/** Older profiles did not know the core animal and cavern packs; keep those groups enabled by default. */
+function migrateMobPacks(value: unknown): MobPackId[] {
+  return [
+    ...filterIds(value, PRE_V12_MOB_PACK_IDS),
+    ...NEW_MOB_PACK_IDS,
+  ];
+}
+
+function migrateMechanics(
+  value: unknown,
+  knownMechanics: readonly MechanicId[]
+): MechanicId[] {
+  const previous = Array.isArray(value)
+    ? filterIds(value, knownMechanics)
+    : [...knownMechanics];
+  const introducedLater = MECHANIC_IDS.filter(
+    (mechanic) => !(knownMechanics as readonly string[]).includes(mechanic)
+  );
+  return [...previous, ...introducedLater];
+}
+
 function createProfile(
   enabledMobPacks: unknown,
   enabledMechanics: unknown,
@@ -93,33 +122,30 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
 
   // Profile v1 only described mob packs; every mechanic and biome introduced later gets its default.
   if (profile.version === 1 && Array.isArray(profile.enabledMobPacks)) {
-    return createProfile(profile.enabledMobPacks, MECHANIC_IDS);
+    return createProfile(migrateMobPacks(profile.enabledMobPacks), MECHANIC_IDS);
   }
 
-  // Profile v2 knew temperature; enable later mechanics by default while preserving that choice.
+  // Profile v2 knew temperature; preserve its choice and default every newer feature on.
   if (profile.version === 2 && Array.isArray(profile.enabledMobPacks)) {
-    const previousMechanics = Array.isArray(profile.enabledMechanics)
-      ? filterIds(profile.enabledMechanics, V2_MECHANIC_IDS)
-      : [...V2_MECHANIC_IDS];
     return createProfile(
-      profile.enabledMobPacks,
-      [...previousMechanics, 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V2_MECHANIC_IDS)
     );
   }
 
-  // Profile v3 knew water survival; later mechanics default on while earlier choices are preserved.
+  // Profile v3 knew water survival; preserve its choices and default newer features on.
   if (
     profile.version === 3
     && Array.isArray(profile.enabledMobPacks)
     && Array.isArray(profile.enabledMechanics)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V3_MECHANIC_IDS), 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V3_MECHANIC_IDS)
     );
   }
 
-  // Profile v4 selected biomes; later mechanics default on while previous choices stay intact.
+  // Profile v4 selected biomes; preserve its choices and default newer features on.
   if (
     profile.version === 4
     && Array.isArray(profile.enabledMobPacks)
@@ -128,14 +154,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V4_MECHANIC_IDS), 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V4_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v5 had biomes and weather; later mechanics default on while previous choices stay intact.
+  // Profile v5 had biomes and weather; preserve its choices and default newer features on.
   if (
     profile.version === 5
     && Array.isArray(profile.enabledMobPacks)
@@ -144,14 +170,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V5_MECHANIC_IDS), 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V5_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v6 added fishing; later mechanics default on while saved choices remain intact.
+  // Profile v6 added fishing; preserve its choices and default newer features on.
   if (
     profile.version === 6
     && Array.isArray(profile.enabledMobPacks)
@@ -160,14 +186,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V6_MECHANIC_IDS), 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V6_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v7 had farming; later mechanics default on while prior choices stay intact.
+  // Profile v7 had farming; preserve its choices and default newer features on.
   if (
     profile.version === 7
     && Array.isArray(profile.enabledMobPacks)
@@ -176,14 +202,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V7_MECHANIC_IDS), 'beds', 'hunger', 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V7_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v8 added beds; later hunger and air mechanics default on while earlier choices stay intact.
+  // Profile v8 added beds; preserve its choices and default newer features on.
   if (
     profile.version === 8
     && Array.isArray(profile.enabledMobPacks)
@@ -192,14 +218,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V8_MECHANIC_IDS), 'hunger', 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V8_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v9 added hunger; enable air survival while retaining all prior choices.
+  // Profile v9 added hunger; preserve its choices and default newer features on.
   if (
     profile.version === 9
     && Array.isArray(profile.enabledMobPacks)
@@ -208,14 +234,14 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V9_MECHANIC_IDS), 'air-survival', 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V9_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
   }
 
-  // Profile v10 added air survival; default fall damage on while preserving all earlier choices.
+  // Profile v10 added air survival; preserve its choices and default newer features on.
   if (
     profile.version === 10
     && Array.isArray(profile.enabledMobPacks)
@@ -224,8 +250,24 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     && Array.isArray(profile.enabledCavernBiomes)
   ) {
     return createProfile(
-      profile.enabledMobPacks,
-      [...filterIds(profile.enabledMechanics, V10_MECHANIC_IDS), 'fall-damage'],
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V10_MECHANIC_IDS),
+      profile.enabledSurfaceBiomes,
+      profile.enabledCavernBiomes
+    );
+  }
+
+  // Profile v11 added fall damage; keep prior selections and enable new pack/system defaults.
+  if (
+    profile.version === 11
+    && Array.isArray(profile.enabledMobPacks)
+    && Array.isArray(profile.enabledMechanics)
+    && Array.isArray(profile.enabledSurfaceBiomes)
+    && Array.isArray(profile.enabledCavernBiomes)
+  ) {
+    return createProfile(
+      migrateMobPacks(profile.enabledMobPacks),
+      migrateMechanics(profile.enabledMechanics, V11_MECHANIC_IDS),
       profile.enabledSurfaceBiomes,
       profile.enabledCavernBiomes
     );
@@ -256,96 +298,96 @@ function parseList(value: string | null, defaults: readonly string[]): readonly 
 /** Missing URL categories default to built-ins; versioned empty biome lists keep their baseline biome. */
 export function parseWorldFeatureProfile(params: URLSearchParams): WorldFeatureProfile {
   const requestedVersion = params.get('featureProfileVersion');
-  const mobPacks = parseList(params.get('mobPacks'), MOB_PACK_IDS);
+  const parsedMobPacks = parseList(params.get('mobPacks'), MOB_PACK_IDS);
+  const migratedMobPacks = migrateMobPacks(parsedMobPacks);
+  const surfaceBiomes = parseList(params.get('surfaceBiomes'), SURFACE_BIOMES);
+  const cavernBiomes = parseList(params.get('cavernBiomes'), CAVERN_BIOMES);
+  const migratedMechanics = (known: readonly MechanicId[]): MechanicId[] =>
+    migrateMechanics(parseList(params.get('mechanics'), known), known);
 
   if (requestedVersion === null) {
     // URLs from v1 had mobPacks only; v2 URLs added mechanics but no explicit schema version.
-    if (params.has('mechanics')) {
-      return createProfile(
-        mobPacks,
-        [...parseList(params.get('mechanics'), V2_MECHANIC_IDS), 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']
-      );
-    }
-    return createProfile(mobPacks, MECHANIC_IDS);
+    return createProfile(
+      migratedMobPacks,
+      params.has('mechanics') ? migratedMechanics(V2_MECHANIC_IDS) : MECHANIC_IDS
+    );
   }
 
   const version = Number(requestedVersion);
-  if (version === 1) return createProfile(mobPacks, MECHANIC_IDS);
-  if (version === 2) {
-    return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V2_MECHANIC_IDS), 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']
-    );
-  }
-  if (version === 3) {
-    return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V3_MECHANIC_IDS), 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']
-    );
-  }
+  if (version === 1) return createProfile(migratedMobPacks, MECHANIC_IDS);
+  if (version === 2) return createProfile(migratedMobPacks, migratedMechanics(V2_MECHANIC_IDS));
+  if (version === 3) return createProfile(migratedMobPacks, migratedMechanics(V3_MECHANIC_IDS));
   if (version === 4) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V4_MECHANIC_IDS), 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V4_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 5) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V5_MECHANIC_IDS), 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V5_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 6) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V6_MECHANIC_IDS), 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V6_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 7) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V7_MECHANIC_IDS), 'beds', 'hunger', 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V7_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 8) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V8_MECHANIC_IDS), 'hunger', 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V8_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 9) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V9_MECHANIC_IDS), 'air-survival', 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V9_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version === 10) {
     return createProfile(
-      mobPacks,
-      [...parseList(params.get('mechanics'), V10_MECHANIC_IDS), 'fall-damage'],
-      parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-      parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+      migratedMobPacks,
+      migratedMechanics(V10_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
+    );
+  }
+  if (version === 11) {
+    return createProfile(
+      migratedMobPacks,
+      migratedMechanics(V11_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
     );
   }
   if (version !== WORLD_FEATURE_PROFILE_VERSION) return DEFAULT_WORLD_FEATURE_PROFILE;
 
   return createProfile(
-    mobPacks,
+    parsedMobPacks,
     parseList(params.get('mechanics'), MECHANIC_IDS),
-    parseList(params.get('surfaceBiomes'), SURFACE_BIOMES),
-    parseList(params.get('cavernBiomes'), CAVERN_BIOMES)
+    surfaceBiomes,
+    cavernBiomes
   );
 }
 

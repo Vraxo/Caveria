@@ -208,6 +208,27 @@ describe('MobManager', () => {
     expect(species.behavior.interact).toHaveBeenCalledOnce();
   });
 
+  it('disables player damage while preserving creature interactions', () => {
+    const species = createSpecies('non-combat-target');
+    const manager = new MobManager([species.behavior], false);
+    const entity = spawn(manager, species.behavior);
+    const hit = {
+      species: species.behavior.species,
+      entityId: entity.id,
+      id: entity.id,
+      name: species.behavior.name,
+      distance: 1,
+      health: entity.health,
+      maxHealth: species.behavior.maxHealth,
+    };
+
+    expect(manager.damage(hit, 4, new THREE.Vector3(1, 0, 0))).toBe(false);
+    expect(entity.health).toBe(species.behavior.maxHealth);
+    expect(species.behavior.onDamaged).not.toHaveBeenCalled();
+    expect(manager.interact(hit, null, false)).toEqual({ swing: true });
+    expect(species.behavior.interact).toHaveBeenCalledOnce();
+  });
+
   it('centralizes hurt gating, death callbacks, removal, and disposal', () => {
     const species = createSpecies('target');
     const manager = new MobManager([species.behavior]);

@@ -12,13 +12,20 @@ export class Hotbar {
   private readonly ammoEl: HTMLElement;
   private readonly slotEls: HTMLElement[] = [];
   private readonly onSlotTap?: () => void;
+  private readonly armorProtectionEnabled: boolean;
 
   public selectedIndex = 0;
 
-  constructor(inventory: Inventory, atlas: TextureAtlas, onSlotTap?: () => void) {
+  constructor(
+    inventory: Inventory,
+    atlas: TextureAtlas,
+    onSlotTap?: () => void,
+    armorProtectionEnabled = true
+  ) {
     this.inventory = inventory;
     this.atlas = atlas;
     this.onSlotTap = onSlotTap;
+    this.armorProtectionEnabled = armorProtectionEnabled;
     this.containerEl = document.getElementById('hotbar')!;
     this.labelEl = document.getElementById('selected-block-label')!;
     this.ammoEl = document.getElementById('ammo-counter')!;
@@ -78,7 +85,13 @@ export class Hotbar {
     for (let i = 0; i < HOTBAR_SIZE; i++) {
       const slotEl = this.slotEls[i];
       slotEl.classList.toggle('active', i === this.selectedIndex);
-      renderItemStackIntoSlot(slotEl, this.inventory.getSlot(i), this.atlas, String(i + 1));
+      renderItemStackIntoSlot(
+        slotEl,
+        this.inventory.getSlot(i),
+        this.atlas,
+        String(i + 1),
+        this.armorProtectionEnabled
+      );
     }
 
     const cur = this.selectedStack;
@@ -88,7 +101,9 @@ export class Hotbar {
           definition.nutrition
             ? ` · +${definition.nutrition} hunger`
             : definition.armorPoints
-              ? ` · ${definition.armorPoints} protection`
+              ? this.armorProtectionEnabled
+                ? ` · ${definition.armorPoints} protection`
+                : ' · protection off'
               : ''
         }`
       : 'Empty Hand';
@@ -125,7 +140,8 @@ export function renderItemStackIntoSlot(
   slotEl: HTMLElement,
   stack: ItemStack | null,
   atlas: TextureAtlas,
-  keyHint?: string
+  keyHint?: string,
+  armorProtectionEnabled = true
 ): void {
   slotEl.innerHTML = '';
 
@@ -145,7 +161,9 @@ export function renderItemStackIntoSlot(
   slotEl.title = def.nutrition
     ? `${def.name} · Restores ${def.nutrition} hunger`
     : def.armorPoints
-      ? `${def.name} · ${def.armorPoints} protection`
+      ? armorProtectionEnabled
+        ? `${def.name} · ${def.armorPoints} protection`
+        : `${def.name} · Armor protection disabled in this world`
       : def.name;
 
   const img = document.createElement('img');

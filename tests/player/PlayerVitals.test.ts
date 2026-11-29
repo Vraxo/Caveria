@@ -137,3 +137,17 @@ describe('PlayerVitals optional fall damage', () => {
     expect(vitals.health).toBe(19);
   });
 });
+
+describe('PlayerVitals optional combat', () => {
+  it('blocks creature damage while keeping environmental damage active', () => {
+    installDocumentMock();
+    const vitals = new PlayerVitals(vi.fn(), vi.fn(), vi.fn(), true, true, true, false);
+
+    expect(vitals.damage(5, 'mob')).toBe(false);
+    expect(vitals.damageNonLethal(5, 'mob')).toBe(false);
+    expect(vitals.health).toBe(20);
+
+    expect(vitals.damage(2, 'environment')).toBe(true);
+    expect(vitals.health).toBe(18);
+  });
+});

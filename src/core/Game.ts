@@ -19,14 +19,8 @@ import type { TemperatureSystem } from '../gameplay/TemperatureSystem';
 import type { WaterSurvivalSystem } from '../gameplay/WaterSurvivalSystem';
 import { createDefaultUseRegistry } from '../gameplay/interactions/DefaultUseHandlers';
 import { createDefaultBlockBehaviorRegistries } from '../gameplay/interactions/DefaultBlockBehaviors';
-import { MobManager } from '../entities/MobManager';
+import { MobManager, type MobSpeciesBehavior } from '../entities/MobManager';
 import type { SavedMobSnapshot } from '../entities/MobTypes';
-import { CaveCrawlerSpecies } from '../entities/CaveCrawlerSpecies';
-import { createChickenSpecies } from '../entities/ChickenSpecies';
-import { CrystalMiteSpecies } from '../entities/CrystalMiteSpecies';
-import { PolarBearSpecies } from '../entities/PolarBearSpecies';
-import { createRabbitSpecies } from '../entities/RabbitSpecies';
-import { createSheepSpecies } from '../entities/SheepSpecies';
 import { Inventory } from '../items/Inventory';
 import { ItemId, createStack } from '../items/Item';
 import { BlockId } from '../content/BlockId';
@@ -56,7 +50,7 @@ import {
   type TexturePackDescriptor,
 } from '../rendering/textures/TexturePacks';
 import { readSettings, updateSettings } from '../settings/GameSettings';
-import { initializeMobPackIfEnabled } from '../features/OptionalMobPackLoader';
+import { loadMobPackIfEnabled } from '../features/OptionalMobPackLoader';
 import {
   isMechanicEnabled,
   parseWorldFeatureProfile,
@@ -178,8 +172,6 @@ export class Game {
     // Add camera to scene so child HeldItemView renders
     this.scene.add(this.camera);
 
-    this.dayNight = new DayNightCycle(this.scene);
-
     const params = new URLSearchParams(window.location.search);
     const rawSeed = params.get('seed') ?? 'caveria';
     const worldId = params.get('world') ?? `legacy:${rawSeed}`;
@@ -198,6 +190,10 @@ export class Game {
     );
     const savedGame = this.persistence.load();
     this.featureProfile = savedGame?.featureProfile ?? requestedFeatureProfile;
+    this.dayNight = new DayNightCycle(
+      this.scene,
+      isMechanicEnabled(this.featureProfile, 'day-night')
+    );
     this.savedMobSnapshots = savedGame?.mobs ?? [];
     this.savedFarmSnapshots = savedGame?.farms ?? [];
     this.savedBedSnapshots = (savedGame?.beds ?? []).map((bed) => ({ ...bed }));
@@ -231,6 +227,7 @@ export class Game {
       this.player.restoreTransform(spawnPos, savedGame.player.yaw, savedGame.player.pitch);
       this.player.flyMode = savedGame.player.flyMode;
       this.dayNight.timeOfDay = savedGame.timeOfDay;
+      this.dayNight.update(0, this.player.position);
     }
     this.audio = new AudioManager();
     if (savedGame) this.audio.setMuted(savedGame.muted);
@@ -255,6 +252,7 @@ export class Game {
       savedGame?.chests,
       (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack)
     );
+    const combatEnabled = isMechanicEnabled(this.featureProfile, 'combat');
     this.vitals = new PlayerVitals(
       () => {
         this.camelRiding?.dismount();
@@ -279,7 +277,8 @@ export class Game {
       },
       isMechanicEnabled(this.featureProfile, 'hunger'),
       isMechanicEnabled(this.featureProfile, 'air-survival'),
-      isMechanicEnabled(this.featureProfile, 'fall-damage')
+      isMechanicEnabled(this.featureProfile, 'fall-damage'),
+      combatEnabled
     );
     this.vitals.restore(
       savedGame?.player.health,
@@ -289,7 +288,8 @@ export class Game {
     this.armor = new ArmorManager(
       savedGame?.armor,
       () => this.audio.playArmorEquip(),
-      () => this.audio.playToolBreak()
+      () => this.audio.playToolBreak(),
+      combatEnabled
     );
     this.vitals.attachArmor(this.armor);
     this.statusEffects = new StatusEffectManager(
@@ -301,65 +301,7 @@ export class Game {
       savedGame?.statusEffects,
       isMechanicEnabled(this.featureProfile, 'water-survival')
     );
-    const crystalMiteSpecies = new CrystalMiteSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.drops,
-      this.particles,
-      this.audio
-    );
-    const caveCrawlerSpecies = new CaveCrawlerSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.vitals,
-      this.drops,
-      this.particles,
-      this.audio,
-      () => this.statusEffects.poison(18)
-    );
-    const chickenSpecies = createChickenSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.drops,
-      this.particles,
-      this.audio
-    );
-    const sheepSpecies = createSheepSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.drops,
-      this.particles,
-      this.audio
-    );
-    const rabbitSpecies = createRabbitSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.drops,
-      this.particles,
-      this.audio
-    );
-    const polarBearSpecies = new PolarBearSpecies(
-      this.scene,
-      this.world,
-      this.player,
-      this.vitals,
-      this.drops,
-      this.particles,
-      this.audio
-    );
-    this.mobs = new MobManager([
-      crystalMiteSpecies,
-      caveCrawlerSpecies,
-      chickenSpecies,
-      sheepSpecies,
-      rabbitSpecies,
-      polarBearSpecies,
-    ]);
+    this.mobs = new MobManager([], combatEnabled);
     this.arrows = new ArrowProjectileManager(
       this.scene,
       this.world,
@@ -371,7 +313,12 @@ export class Game {
 
     this.inventory = new Inventory();
     if (savedGame) this.inventory.restore(savedGame.inventory);
-    this.hotbar = new Hotbar(this.inventory, this.atlas, () => this.audio.playHotbarSelect());
+    this.hotbar = new Hotbar(
+      this.inventory,
+      this.atlas,
+      () => this.audio.playHotbarSelect(),
+      combatEnabled
+    );
     if (savedGame) {
       this.hotbar.selectIndex(savedGame.selectedHotbar);
       this.creativeMode = savedGame.creativeMode;
@@ -424,6 +371,7 @@ export class Game {
       mobs: this.mobs,
       vitals: this.vitals,
       arrows: this.arrows,
+      combatEnabled,
       useRegistry,
       blockBreakRegistry: blockBehaviors.break,
       blockSupportRegistry: blockBehaviors.support,
@@ -548,7 +496,7 @@ export class Game {
     const bedsModulePromise = isMechanicEnabled(this.featureProfile, 'beds')
       ? import('../gameplay/BedManager')
       : Promise.resolve(null);
-    const mobPackPromise = initializeMobPackIfEnabled(
+    const desertWildlifePackPromise = loadMobPackIfEnabled(
       this.featureProfile,
       'desert-wildlife',
       async () => {
@@ -571,8 +519,58 @@ export class Game {
           isNight: () => this.dayNight.isNight,
           poisonPlayer: () => this.statusEffects.poison(18),
         });
-      },
-      (species) => { this.mobs.register(species); }
+      }
+    );
+    const surfaceWildlifePackPromise = loadMobPackIfEnabled(
+      this.featureProfile,
+      'surface-wildlife',
+      async () => {
+        const [chickenModule, sheepModule, rabbitModule, polarBearModule] = await Promise.all([
+          import('../entities/ChickenSpecies'),
+          import('../entities/SheepSpecies'),
+          import('../entities/RabbitSpecies'),
+          import('../entities/PolarBearSpecies'),
+        ]);
+        return [
+          chickenModule.createChickenSpecies(
+            this.scene, this.world, this.player, this.drops, this.particles, this.audio
+          ),
+          sheepModule.createSheepSpecies(
+            this.scene, this.world, this.player, this.drops, this.particles, this.audio
+          ),
+          rabbitModule.createRabbitSpecies(
+            this.scene, this.world, this.player, this.drops, this.particles, this.audio
+          ),
+          new polarBearModule.PolarBearSpecies(
+            this.scene, this.world, this.player, this.vitals, this.drops, this.particles, this.audio
+          ),
+        ];
+      }
+    );
+    const cavernCreaturesPackPromise = loadMobPackIfEnabled(
+      this.featureProfile,
+      'cavern-creatures',
+      async () => {
+        const [crystalMiteModule, caveCrawlerModule] = await Promise.all([
+          import('../entities/CrystalMiteSpecies'),
+          import('../entities/CaveCrawlerSpecies'),
+        ]);
+        return [
+          new crystalMiteModule.CrystalMiteSpecies(
+            this.scene, this.world, this.player, this.drops, this.particles, this.audio
+          ),
+          new caveCrawlerModule.CaveCrawlerSpecies(
+            this.scene,
+            this.world,
+            this.player,
+            this.vitals,
+            this.drops,
+            this.particles,
+            this.audio,
+            () => this.statusEffects.poison(18)
+          ),
+        ];
+      }
     );
     const [
       temperatureModule,
@@ -581,6 +579,9 @@ export class Game {
       fishingModule,
       farmingModule,
       bedsModule,
+      desertWildlifeBehaviors,
+      surfaceWildlifeBehaviors,
+      cavernCreatureBehaviors,
     ] = await Promise.all([
       temperatureModulePromise,
       waterSurvivalModulePromise,
@@ -588,8 +589,19 @@ export class Game {
       fishingModulePromise,
       farmingModulePromise,
       bedsModulePromise,
-      mobPackPromise,
+      desertWildlifePackPromise,
+      surfaceWildlifePackPromise,
+      cavernCreaturesPackPromise,
     ]);
+    for (const behavior of desertWildlifeBehaviors ?? []) {
+      this.mobs.register(behavior as MobSpeciesBehavior<any, any>);
+    }
+    for (const behavior of surfaceWildlifeBehaviors ?? []) {
+      this.mobs.register(behavior as MobSpeciesBehavior<any, any>);
+    }
+    for (const behavior of cavernCreatureBehaviors ?? []) {
+      this.mobs.register(behavior as MobSpeciesBehavior<any, any>);
+    }
 
     if (weatherModule) {
       const weather = new weatherModule.WeatherSystem(
@@ -1078,7 +1090,7 @@ export class Game {
       }
 
       // Day/night and weather controls
-      if (this.input.consumeKeyPress('KeyT')) {
+      if (this.input.consumeKeyPress('KeyT') && this.dayNight.enabled) {
         this.dayNight.advanceTime(0.125);
       }
       if (this.input.consumeKeyPress('KeyY')
@@ -1086,10 +1098,10 @@ export class Game {
         this.weather.cycleWeather();
         this.audio.playModeToggle();
       }
-      if (this.input.isKeyDown('BracketLeft')) {
+      if (this.dayNight.enabled && this.input.isKeyDown('BracketLeft')) {
         this.dayNight.advanceTime(-dt * 0.22);
       }
-      if (this.input.isKeyDown('BracketRight')) {
+      if (this.dayNight.enabled && this.input.isKeyDown('BracketRight')) {
         this.dayNight.advanceTime(dt * 0.22);
       }
 

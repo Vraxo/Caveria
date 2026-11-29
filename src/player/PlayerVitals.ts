@@ -38,7 +38,8 @@ export class PlayerVitals {
     private readonly onTitle: () => void,
     private readonly hungerEnabled = true,
     private readonly airSurvivalEnabled = true,
-    private readonly fallDamageEnabled = true
+    private readonly fallDamageEnabled = true,
+    private readonly combatEnabled = true
   ) {
     document.getElementById('respawn-button')!.addEventListener('click', () => this.respawn());
     document.getElementById('death-title-button')!.addEventListener('click', () => {
@@ -168,7 +169,8 @@ export class PlayerVitals {
     return true;
   }
 
-  public damageNonLethal(amount: number, _cause: DamageCause): boolean {
+  public damageNonLethal(amount: number, cause: DamageCause): boolean {
+    if (!this.combatEnabled && cause === 'mob') return false;
     if (this.dead || this.invulnerable || this.invulnerabilityTimer > 0 || amount <= 0 || this.health <= 1) return false;
     this.health = Math.max(1, this.health - amount);
     this.invulnerabilityTimer = 0.45;
@@ -179,6 +181,7 @@ export class PlayerVitals {
   }
 
   public damage(amount: number, cause: DamageCause): boolean {
+    if (!this.combatEnabled && cause === 'mob') return false;
     if (this.dead || this.invulnerable || this.invulnerabilityTimer > 0 || amount <= 0) return false;
     const appliedDamage = this.armor?.mitigate(amount, cause) ?? amount;
     this.health = Math.max(0, this.health - appliedDamage);
