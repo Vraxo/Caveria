@@ -6,5 +6,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     restoreMocks: true,
     clearMocks: true,
+    benchmark: {
+      include: ['bench/**/*.bench.ts'],
+    },
   },
 });
