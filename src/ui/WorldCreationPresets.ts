@@ -1,0 +1,31 @@
+export type WorldCreationPreset = 'standard' | 'relaxed' | 'custom';
+
+const RELAXED_DISABLED_OPTION_IDS = new Set([
+  'world-temperature-input',
+  'world-water-survival-input',
+  'world-hunger-input',
+  'world-air-survival-input',
+  'world-fall-damage-input',
+]);
+
+/** Returns the checked state a preset assigns to one world-creation checkbox. */
+export function getPresetCheckboxValue(
+  preset: WorldCreationPreset,
+  checkboxId: string,
+  currentValue: boolean
+): boolean {
+  if (preset === 'custom') return currentValue;
+  if (preset === 'standard') return true;
+  return !RELAXED_DISABLED_OPTION_IDS.has(checkboxId);
+}
+
+export function getWorldPresetDescription(preset: WorldCreationPreset): string {
+  switch (preset) {
+    case 'standard':
+      return 'Standard Survival: all optional biomes and gameplay systems are enabled.';
+    case 'relaxed':
+      return 'Relaxed: keeps biomes, weather, wildlife, fishing, farming, and beds; disables temperature, water needs, hunger, air loss, and fall damage.';
+    case 'custom':
+      return 'Custom: preserves your current choices. Editing any option switches to this preset.';
+  }
+}

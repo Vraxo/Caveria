@@ -34,6 +34,11 @@ import {
 } from '../settings/GameSettings';
 import { SliderControl } from './SliderControl';
 import { InventoryModal } from './InventoryModal';
+import {
+  getPresetCheckboxValue,
+  getWorldPresetDescription,
+  type WorldCreationPreset,
+} from './WorldCreationPresets';
 
 type RootMenu = 'title' | 'pause';
 type MenuView = RootMenu | 'worlds' | 'create-world' | 'options' | 'controls';
@@ -99,6 +104,16 @@ export class GameOverlayController {
   private readonly worldDeleteEl = document.getElementById('world-delete-button') as HTMLButtonElement;
   private readonly worldNameEl = document.getElementById('world-name-input') as HTMLInputElement;
   private readonly worldSeedEl = document.getElementById('world-seed-input') as HTMLInputElement;
+  private readonly worldPresetStandardEl = document.getElementById(
+    'world-preset-standard'
+  ) as HTMLInputElement;
+  private readonly worldPresetRelaxedEl = document.getElementById(
+    'world-preset-relaxed'
+  ) as HTMLInputElement;
+  private readonly worldPresetCustomEl = document.getElementById(
+    'world-preset-custom'
+  ) as HTMLInputElement;
+  private readonly worldPresetDescriptionEl = document.getElementById('world-preset-description')!;
   private readonly worldDesertWildlifeEl = document.getElementById(
     'world-desert-wildlife-input'
   ) as HTMLInputElement;
@@ -337,22 +352,19 @@ export class GameOverlayController {
       this.worldNameEl.value = this.nextWorldName();
       this.worldSeedEl.value = '';
       this.worldBiomeSizeSlider.setValue(2);
-      this.worldDesertWildlifeEl.checked = true;
-      this.worldTemperatureEl.checked = true;
-      this.worldWaterSurvivalEl.checked = true;
-      this.worldWeatherEl.checked = true;
-      this.worldFishingEl.checked = true;
-      this.worldFarmingEl.checked = true;
-      this.worldBedsEl.checked = true;
-      this.worldHungerEl.checked = true;
-      this.worldAirSurvivalEl.checked = true;
-      this.worldFallDamageEl.checked = true;
-      for (const [, input] of this.surfaceBiomeInputs) input.checked = true;
-      for (const [, input] of this.cavernBiomeInputs) input.checked = true;
-      this.updateWorldOptionCounts();
+      this.applyWorldPreset('standard');
       this.showMenu('create-world');
       this.worldNameEl.focus();
       this.worldNameEl.select();
+    });
+    this.worldPresetStandardEl.addEventListener('change', () => {
+      if (this.worldPresetStandardEl.checked) this.applyWorldPreset('standard');
+    });
+    this.worldPresetRelaxedEl.addEventListener('change', () => {
+      if (this.worldPresetRelaxedEl.checked) this.applyWorldPreset('relaxed');
+    });
+    this.worldPresetCustomEl.addEventListener('change', () => {
+      if (this.worldPresetCustomEl.checked) this.applyWorldPreset('custom');
     });
     document.getElementById('create-world-cancel')!.addEventListener('click', () => this.showMenu('worlds'));
     document.getElementById('create-world-confirm')!.addEventListener('click', () => this.createWorld());
@@ -441,9 +453,40 @@ export class GameOverlayController {
     for (const checkbox of document.querySelectorAll<HTMLInputElement>(
       '#create-world-menu input[type="checkbox"]'
     )) {
-      checkbox.addEventListener('change', () => this.updateWorldOptionCounts());
+      checkbox.addEventListener('change', () => {
+        this.worldPresetCustomEl.checked = true;
+        this.updateWorldPresetDescription();
+        this.updateWorldOptionCounts();
+      });
     }
     this.updateWorldOptionCounts();
+    this.updateWorldPresetDescription();
+  }
+
+  private applyWorldPreset(preset: WorldCreationPreset): void {
+    this.worldPresetStandardEl.checked = preset === 'standard';
+    this.worldPresetRelaxedEl.checked = preset === 'relaxed';
+    this.worldPresetCustomEl.checked = preset === 'custom';
+
+    if (preset !== 'custom') {
+      for (const checkbox of document.querySelectorAll<HTMLInputElement>(
+        '#create-world-menu input[type="checkbox"]'
+      )) {
+        checkbox.checked = getPresetCheckboxValue(preset, checkbox.id, checkbox.checked);
+      }
+    }
+
+    this.updateWorldPresetDescription();
+    this.updateWorldOptionCounts();
+  }
+
+  private updateWorldPresetDescription(): void {
+    const preset = this.worldPresetStandardEl.checked
+      ? 'standard'
+      : this.worldPresetRelaxedEl.checked
+        ? 'relaxed'
+        : 'custom';
+    this.worldPresetDescriptionEl.textContent = getWorldPresetDescription(preset);
   }
 
   private updateWorldOptionCounts(): void {
