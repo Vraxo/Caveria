@@ -16,8 +16,8 @@ export interface TouchControlsDependencies {
 }
 
 /**
- * Multi-touch mobile HUD controller: left analog thumbstick, open-canvas camera look
- * (+ short-tap use), right-side Mine/Use/Jump/Sneak buttons, and top utility buttons.
+ * Multi-touch mobile HUD controller: left analog stick, open-canvas look (+ short-tap use),
+ * a sprint toggle, right-side action cluster, and top utility buttons.
  */
 export class TouchControls {
   private readonly rootEl = document.getElementById('touch-controls');
@@ -27,6 +27,7 @@ export class TouchControls {
   private readonly useBtn = document.getElementById('touch-use-btn') as HTMLButtonElement | null;
   private readonly jumpBtn = document.getElementById('touch-jump-btn') as HTMLButtonElement | null;
   private readonly sneakBtn = document.getElementById('touch-sneak-btn') as HTMLButtonElement | null;
+  private readonly sprintBtn = document.getElementById('touch-sprint-btn') as HTMLButtonElement | null;
   private readonly pauseBtn = document.getElementById('touch-pause-btn') as HTMLButtonElement | null;
   private readonly invBtn = document.getElementById('touch-inv-btn') as HTMLButtonElement | null;
   private readonly dropBtn = document.getElementById('touch-drop-btn') as HTMLButtonElement | null;
@@ -50,8 +51,12 @@ export class TouchControls {
   private lookLastY = 0;
   private lookStartTime = 0;
   private lookTotalMove = 0;
+  private readonly activeButtonPointers = new Map<HTMLButtonElement, number>();
+  private sneakFlyPointerId: number | null = null;
 
   private sneakToggled = false;
+  private sprintToggled = false;
+  private autoSprintActive = false;
   private flyMode = false;
   private riding = false;
 
@@ -85,19 +90,49 @@ export class TouchControls {
     this.riding = riding;
     if (this.flyBtn) {
       this.flyBtn.classList.toggle('active', flyMode);
-      this.flyBtn.textContent = flyMode ? 'FLY: ON' : 'FLY';
+      this.setButtonLabel(
+        this.flyBtn,
+        flyMode ? 'FLY: ON' : 'FLY',
+        flyMode ? 'Disable fly mode' : 'Enable fly mode'
+      );
+      this.setAriaPressed(this.flyBtn, flyMode);
     }
     if (this.sneakBtn) {
       if (riding) {
-        this.sneakBtn.textContent = 'DISMT';
+        this.setButtonLabel(this.sneakBtn, 'DISMT', 'Dismount', 'Tap to dismount');
         this.sneakBtn.classList.remove('active');
+        this.setAriaPressed(this.sneakBtn, false);
       } else if (flyMode) {
-        this.sneakBtn.textContent = 'DOWN';
-        this.sneakBtn.classList.toggle('active', this.input.isKeyDown('ShiftLeft'));
+        const descending = this.input.isKeyDown('ShiftLeft');
+        this.setButtonLabel(this.sneakBtn, 'DOWN', 'Descend while flying', 'Hold to descend while flying');
+        this.sneakBtn.classList.toggle('active', descending);
+        this.setAriaPressed(this.sneakBtn, descending);
       } else {
-        this.sneakBtn.textContent = 'SNEAK';
-        this.sneakBtn.classList.toggle('active', this.sneakToggled || crouching);
+        const sneaking = this.sneakToggled || crouching;
+        this.setButtonLabel(this.sneakBtn, 'SNEAK', 'Toggle sneak', 'Toggle sneak');
+        this.sneakBtn.classList.toggle('active', sneaking);
+        this.setAriaPressed(this.sneakBtn, sneaking);
       }
+    }
+  }
+
+  private setButtonLabel(
+    button: HTMLButtonElement,
+    label: string,
+    accessibleName: string,
+    title = accessibleName
+  ): void {
+    if (button.textContent !== label) button.textContent = label;
+    if (button.getAttribute('aria-label') !== accessibleName) {
+      button.setAttribute('aria-label', accessibleName);
+    }
+    if (button.title !== title) button.title = title;
+  }
+
+  private setAriaPressed(button: HTMLButtonElement, pressed: boolean): void {
+    const value = String(pressed);
+    if (button.getAttribute('aria-pressed') !== value) {
+      button.setAttribute('aria-pressed', value);
     }
   }
 
@@ -105,12 +140,19 @@ export class TouchControls {
     this.joystickPointerId = null;
     this.lookPointerId = null;
     this.sneakToggled = false;
+    this.sprintToggled = false;
+    this.autoSprintActive = false;
+    this.sneakFlyPointerId = null;
+    this.activeButtonPointers.clear();
     this.setKnobVisual(0, 0);
     this.input.clearVirtualInputs();
     this.mineBtn?.classList.remove('active');
     this.useBtn?.classList.remove('active');
     this.jumpBtn?.classList.remove('active');
     this.sneakBtn?.classList.remove('active');
+    this.sneakBtn?.setAttribute('aria-pressed', 'false');
+    this.sprintBtn?.classList.remove('active');
+    this.sprintBtn?.setAttribute('aria-pressed', 'false');
   }
 
   private bindJoystick(): void {
@@ -131,7 +173,8 @@ export class TouchControls {
       const norm = clampedDist / radius;
       if (norm < JOYSTICK_DEADZONE) {
         this.input.setVirtualMove(0, 0);
-        this.input.setVirtualKey('ControlLeft', false);
+        this.autoSprintActive = false;
+        this.input.setVirtualKey('ControlLeft', this.sprintToggled);
         return;
       }
 
@@ -139,11 +182,9 @@ export class TouchControls {
       const strafe = (clampedX / clampedDist) * scaled;
       const forward = (-clampedY / clampedDist) * scaled;
       this.input.setVirtualMove(strafe, forward);
-      // Auto-sprint when pushing the thumbstick all the way forward.
-      this.input.setVirtualKey(
-        'ControlLeft',
-        forward >= JOYSTICK_SPRINT_THRESHOLD && Math.abs(strafe) < 0.48
-      );
+      // Retain forward-push auto-sprint as well as the explicit Bedrock-style toggle.
+      this.autoSprintActive = forward >= JOYSTICK_SPRINT_THRESHOLD && Math.abs(strafe) < 0.48;
+      this.input.setVirtualKey('ControlLeft', this.sprintToggled || this.autoSprintActive);
     };
 
     pad.addEventListener('pointerdown', (event) => {
@@ -168,9 +209,10 @@ export class TouchControls {
     const releaseStick = (event: PointerEvent): void => {
       if (event.pointerId !== this.joystickPointerId) return;
       this.joystickPointerId = null;
+      this.autoSprintActive = false;
       this.setKnobVisual(0, 0);
       this.input.setVirtualMove(0, 0);
-      this.input.setVirtualKey('ControlLeft', false);
+      this.input.setVirtualKey('ControlLeft', this.sprintToggled);
     };
 
     pad.addEventListener('pointerup', releaseStick);
@@ -227,21 +269,20 @@ export class TouchControls {
     onChange: (down: boolean) => void
   ): void {
     if (!button) return;
-    let activePointerId: number | null = null;
 
     button.addEventListener('pointerdown', (event) => {
-      if (!this.visible || activePointerId !== null) return;
+      if (!this.visible || this.activeButtonPointers.has(button)) return;
       event.preventDefault();
       event.stopPropagation();
-      activePointerId = event.pointerId;
+      this.activeButtonPointers.set(button, event.pointerId);
       button.setPointerCapture?.(event.pointerId);
       button.classList.add('active');
       onChange(true);
     });
 
     const release = (event: PointerEvent): void => {
-      if (event.pointerId !== activePointerId) return;
-      activePointerId = null;
+      if (event.pointerId !== this.activeButtonPointers.get(button)) return;
+      this.activeButtonPointers.delete(button);
       button.classList.remove('active');
       onChange(false);
     };
@@ -255,9 +296,18 @@ export class TouchControls {
     this.bindHoldButton(this.useBtn, (down) => this.input.setVirtualMouse(2, down));
     this.bindHoldButton(this.jumpBtn, (down) => this.input.setVirtualKey('Space', down));
 
+    this.sprintBtn?.addEventListener('pointerdown', (event) => {
+      if (!this.visible) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.sprintToggled = !this.sprintToggled;
+      this.sprintBtn!.classList.toggle('active', this.sprintToggled);
+      this.sprintBtn!.setAttribute('aria-pressed', String(this.sprintToggled));
+      this.input.setVirtualKey('ControlLeft', this.sprintToggled || this.autoSprintActive);
+    });
+
     // Sneak button: toggle crouch while walking, hold descent while flying, tap to dismount camel.
     if (this.sneakBtn) {
-      let flyPointerId: number | null = null;
       this.sneakBtn.addEventListener('pointerdown', (event) => {
         if (!this.visible) return;
         event.preventDefault();
@@ -267,21 +317,25 @@ export class TouchControls {
           return;
         }
         if (this.flyMode) {
-          flyPointerId = event.pointerId;
+          if (this.sneakFlyPointerId !== null) return;
+          this.sneakFlyPointerId = event.pointerId;
           this.sneakBtn!.setPointerCapture?.(event.pointerId);
           this.sneakBtn!.classList.add('active');
+          this.sneakBtn!.setAttribute('aria-pressed', 'true');
           this.input.setVirtualKey('ShiftLeft', true);
           return;
         }
         this.sneakToggled = !this.sneakToggled;
         this.sneakBtn!.classList.toggle('active', this.sneakToggled);
+        this.sneakBtn!.setAttribute('aria-pressed', String(this.sneakToggled));
         this.input.setVirtualKey('ShiftLeft', this.sneakToggled);
       });
 
       const releaseFlyDown = (event: PointerEvent): void => {
-        if (event.pointerId !== flyPointerId) return;
-        flyPointerId = null;
+        if (event.pointerId !== this.sneakFlyPointerId) return;
+        this.sneakFlyPointerId = null;
         this.sneakBtn!.classList.remove('active');
+        this.sneakBtn!.setAttribute('aria-pressed', 'false');
         this.input.setVirtualKey('ShiftLeft', false);
       };
       this.sneakBtn.addEventListener('pointerup', releaseFlyDown);
