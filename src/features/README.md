@@ -1,6 +1,6 @@
 # World feature profiles
 
-Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics; v3 added water survival; v4 added per-world surface and cavern biome selections; v5 added optional weather; v6 added optional fishing; v7 added optional farming; v8 added beds, sleep, and bed respawn; v9 added hunger and exhaustion; v10 added air survival; v11 added fall damage; v12 added optional surface wildlife, cavern creatures, day/night, and combat/armor rules; and v13 adds optional crafting/smelting, chest storage, and Creative mode access. Migrations preserve existing choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
+Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics; v3 added water survival; v4 added per-world surface and cavern biome selections; v5 added optional weather; v6 added optional fishing; v7 added optional farming; v8 added beds, sleep, and bed respawn; v9 added hunger and exhaustion; v10 added air survival; v11 added fall damage; v12 added optional surface wildlife, cavern creatures, day/night, and combat/armor rules; v13 added optional crafting/smelting, chest storage, and Creative mode access; and v14 adds status effects, loot drops, and world ambience. Migrations preserve existing choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
 
 Surface and cavern biome choices are part of world identity and are sent to both synchronous generation and chunk workers. Disabled biomes are excluded from selection and decoration; `Meadows` and `Dripstone Depths` remain as safe baseline biomes if their categories are otherwise empty.
 
@@ -9,6 +9,8 @@ The `desert-wildlife` pack includes Camels, Scorpions, Snakes, Lizards, and Vult
 The first optional mechanic is `temperature`, enabled by default. When disabled, its module is not imported, no temperature simulation is constructed or updated, and movement gets no temperature modifier. The temperature HUD, frost/heat overlays, and environmental temperature/heat damage are therefore inactive. Other status effects, including hydration and underwater air drain, remain active; hydration simply stops changing heat-related behavior when temperature is off. Existing worlds keep their temperature choice, and migrated older or profile-less worlds preserve the full-featured default.
 
 `water-survival` is dynamically loaded only when enabled; it gates source-drinking interactions, bottle filling, rain collection, the crosshair water-quality label, and hydration effects from water consumables. When off, bottled-water items are not consumed; Crystal Fish Tonic still heals and grants Water Breathing, and fishing retains its separate quality-based loot rules. The hydration status is ignored in both updates and restored snapshots, without disabling unrelated status effects.
+
+`status-effects` gates all timed buffs and debuffs, including poison, regeneration, hydration, warmth, nausea, antidote immunity, and Water Breathing. Off freezes saved effect durations and preserves their snapshots, hides the effect HUD, ignores new timed effects, and resets their gameplay modifiers. Immediate healing, eating, and antidote removal of saved poison still work; consumables are used normally, but their timed bonuses are ignored. Contact hazards and temperature simulation remain controlled by their own rules. Turning status effects back on resumes any preserved durations.
 
 `fishing` loads the bobber, bite timing, catch selection, splash, and feedback simulation only when enabled. It is independent of `water-survival`: disabling it leaves source-water quality, bottled-water interactions, fish already in inventories, and Water Breathing items unchanged. When off, fishing rods do not cast and fishing visuals do not update.
 
@@ -20,7 +22,7 @@ The first optional mechanic is `temperature`, enabled by default. When disabled,
 
 `chest-storage` controls placed chest access. Off prevents opening placed chests and leaves their saved contents dormant, even if the block is broken while storage is disabled. The chest state remains saved for later re-enabling; camel storage continues to work through the shared storage modal.
 
-`creative-mode` controls whether players can switch into Creative with the C key. Off ignores that toggle and restores any saved Creative player as Survival without removing inventory items. Profile-less and pre-v13 worlds enable all three new options by default while preserving existing profile selections.
+`creative-mode` controls whether players can switch into Creative with the C key. Off ignores that toggle and restores any saved Creative player as Survival without removing inventory items. Profile-less and pre-v14 worlds enable newly introduced options by default while preserving existing profile selections.
 
 `hunger` controls hunger and saturation drain, exhaustion from actions and movement, starvation damage, sprint restrictions, and the hunger HUD while keeping health and air survival independent. Off preserves saved hunger values, removes exhaustion and starvation, permits sprinting, and uses full-hunger passive regeneration. Food remains consumable for its special effects, but nutrition does not alter the saved hunger values.
 
@@ -31,6 +33,10 @@ The first optional mechanic is `temperature`, enabled by default. When disabled,
 `combat` controls creature attacks against the player, player melee/projectile damage to creatures, and armor protection and wear from combat or falls. Off keeps armor wearable and preserves its environmental set bonuses, while fall damage remains governed by its separate option and other environmental hazards still apply.
 
 `fall-damage` controls impact damage from hard landings. Off prevents fall damage while leaving falling, movement, landing audio, and other damage sources unchanged.
+
+`loot-drops` gates new drops from mined/support-lost blocks, crops, creature deaths, and creature resource interactions such as shearing or eggs. Off does not remove or pause existing dropped entities, and it leaves player-tossed items, fishing catches, recovered arrows, and saved container contents intact. Block edits and creature behavior continue normally.
+
+`world-ambience` controls the environmental soundscape (wind, rain, birds, cave drips, crickets, underwater bubbles, and thunder). Off skips ambient updates and silences these sounds while leaving sound effects, weather simulation, and weather/atmosphere visuals unchanged.
 
 `weather` loads the particle, lightning, and natural-cycle simulation only when enabled. A lightweight clear-sky environment keeps dependent systems coherent without that module: no precipitation, storms, lightning, weather movement penalty, rain-fed crops, or extinguished campfires. Sky exposure and ambient daylight remain available to other systems.
 

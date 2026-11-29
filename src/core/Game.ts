@@ -236,6 +236,9 @@ export class Game {
       this.dayNight.update(0, this.player.position);
     }
     this.audio = new AudioManager();
+    this.audio.setWorldAmbienceEnabled(
+      isMechanicEnabled(this.featureProfile, 'world-ambience')
+    );
     if (savedGame) this.audio.setMuted(savedGame.muted);
     this.weather = new WeatherEnvironmentController(
       new ClearWeatherEnvironment(this.world, this.player)
@@ -245,19 +248,19 @@ export class Game {
     this.drops = new DroppedItemManager(this.scene, this.atlas, (itemId) => {
       if (itemId === ItemId.AmethystShard) this.audio.playCrystalPickup();
       else this.audio.playPickup();
-    });
+    }, isMechanicEnabled(this.featureProfile, 'loot-drops'));
     this.furnaces = new FurnaceManager(
       this.world,
       this.audio,
       this.weather,
       savedGame?.furnaces,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
+      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack, undefined, 0.35, 'contents'),
       this.craftingEnabled
     );
     this.chests = new ChestManager(
       this.world,
       savedGame?.chests,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
+      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack, undefined, 0.35, 'contents'),
       this.chestStorageEnabled
     );
     const combatEnabled = isMechanicEnabled(this.featureProfile, 'combat');
@@ -307,7 +310,8 @@ export class Game {
       null,
       this.audio,
       savedGame?.statusEffects,
-      isMechanicEnabled(this.featureProfile, 'water-survival')
+      isMechanicEnabled(this.featureProfile, 'water-survival'),
+      isMechanicEnabled(this.featureProfile, 'status-effects')
     );
     this.mobs = new MobManager([], combatEnabled);
     this.arrows = new ArrowProjectileManager(
@@ -878,8 +882,10 @@ export class Game {
           ),
         },
         snapshot: () => ({ timeOfDay: this.dayNight.timeOfDay }),
-      })
-      .register({
+      });
+
+    if (isMechanicEnabled(this.featureProfile, 'world-ambience')) {
+      this.features.register({
         id: 'ambient-audio',
         updates: {
           'frame-end': (dt) => this.movementAudio.updateAmbience(
@@ -888,11 +894,15 @@ export class Game {
             this.weather.getAmbientState()
           ),
         },
-      })
-      .register({
-        id: 'atmosphere',
-        updates: { 'frame-end': () => this.atmosphere.update() },
-      })
+      });
+    }
+
+    this.features.register({
+      id: 'atmosphere',
+      updates: { 'frame-end': () => this.atmosphere.update() },
+    });
+
+    this.features
       .register({
         id: 'world-streaming',
         updates: {

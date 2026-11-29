@@ -23,23 +23,34 @@ export class AmbientSoundscape {
   private cricketTimer = 0.8;
   private bubbleTimer = 0.4;
   private active = false;
+  private enabled = true;
 
   constructor(private readonly engine: WebAudioEngine, private readonly synth: SynthPrimitives) {}
 
+  public setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.setActive(false);
+      return;
+    }
+    if (this.engine.worldAudioActive) this.setActive(true);
+  }
+
   public setActive(active: boolean): void {
-    this.active = active;
+    this.active = active && this.enabled;
     const context = this.engine.context;
-    if (!active && context) {
+    if (!this.active && context) {
       const time = context.currentTime;
       this.windGain?.gain.setTargetAtTime(0, time, 0.025);
       this.rainGain?.gain.setTargetAtTime(0, time, 0.025);
     }
-    if (active) {
+    if (this.active) {
       this.start();
     }
   }
 
   public start(): void {
+    if (!this.enabled) return;
     const context = this.engine.context;
     const destination = this.engine.ambientGain;
     const noise = this.engine.noiseBuffer;

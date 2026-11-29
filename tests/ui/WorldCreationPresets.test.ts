@@ -18,6 +18,7 @@ const checkboxIds = [
   'world-hunger-input',
   'world-air-survival-input',
   'world-fall-damage-input',
+  'world-status-effects-input',
   'world-desert-wildlife-input',
   'world-surface-wildlife-input',
   'world-cavern-creatures-input',
@@ -28,6 +29,8 @@ const checkboxIds = [
   'world-crafting-input',
   'world-chest-storage-input',
   'world-creative-mode-input',
+  'world-loot-drops-input',
+  'world-ambience-input',
 ];
 
 describe('world creation presets', () => {

@@ -69,19 +69,25 @@ export function createSurvivalConsumableRegistry(
     : ['clean-water', 'dirty-water'];
   return new ConsumableActionRegistry(audio, disabledActions)
     .register('healing-poultice', () => {
-      effects.addEffect('regeneration', 15);
-      effects.notify('Healing Poultice applied · Regeneration');
+      if (effects.addEffect('regeneration', 15)) {
+        effects.notify('Healing Poultice applied · Regeneration');
+      }
     })
     .register('antidote', () => {
-      effects.removeEffect('poisoned');
+      const poisonRemoved = effects.removeEffect('poisoned');
       effects.addEffect('antidote', 120);
-      effects.notify('Antidote taken · Poison immunity');
+      if (effects.enabled) effects.notify('Antidote taken · Poison immunity');
+      else if (poisonRemoved) effects.notify('Antidote cured the saved poison effect.');
     })
     .register('warming-stew', () => {
-      vitals.eat(8, 8);
-      effects.addEffect('warmth', 180);
-      effects.addEffect('well-fed', 120);
-      effects.notify('Warming Stew · Warmth and Well Fed');
+      const hungerRestored = vitals.eat(8, 8);
+      const warmthApplied = effects.addEffect('warmth', 180);
+      const wellFedApplied = effects.addEffect('well-fed', 120);
+      if (warmthApplied || wellFedApplied) {
+        effects.notify('Warming Stew · Warmth and Well Fed');
+      } else if (hungerRestored) {
+        effects.notify('Warming Stew eaten.');
+      }
     })
     .register('crystal-tonic', () => {
       vitals.heal(6);
@@ -92,31 +98,40 @@ export function createSurvivalConsumableRegistry(
       vitals.heal(4);
       if (waterSurvivalEnabled) effects.addEffect('hydrated', 90);
       effects.addEffect('water-breathing', 180);
-      effects.notify(waterSurvivalEnabled
-        ? 'Crystal Fish Tonic · Water Breathing and Hydrated'
-        : 'Crystal Fish Tonic · Water Breathing');
+      effects.notify(effects.enabled
+        ? waterSurvivalEnabled
+          ? 'Crystal Fish Tonic · Water Breathing and Hydrated'
+          : 'Crystal Fish Tonic · Water Breathing'
+        : 'Crystal Fish Tonic · Health restored');
     })
     .register('purified-crystal-tonic', () => {
       vitals.heal(10);
       effects.addEffect('regeneration', 18);
       if (waterSurvivalEnabled) effects.addEffect('hydrated', 120);
-      effects.notify(waterSurvivalEnabled
-        ? 'Purified Tonic · Strong restoration and Hydrated'
-        : 'Purified Tonic · Strong restoration');
+      effects.notify(effects.enabled
+        ? waterSurvivalEnabled
+          ? 'Purified Tonic · Strong restoration and Hydrated'
+          : 'Purified Tonic · Strong restoration'
+        : 'Purified Tonic · Health restored');
     })
     .register('clean-water', () => {
-      effects.addEffect('hydrated', 180);
-      effects.notify('Clean water · Hydrated');
+      const hydrated = effects.addEffect('hydrated', 180);
+      effects.notify(hydrated ? 'Clean water · Hydrated' : 'Clean water consumed.');
     })
     .register('dirty-water', () => {
+      if (!effects.enabled) {
+        effects.notify('Dirty water consumed.');
+        return;
+      }
       effects.addEffect('hydrated', 90);
       effects.addEffect('nausea', 25);
       if (Math.random() < 0.35) effects.poison(14);
       else effects.notify('Dirty water · Hydrated, but nauseous');
     })
     .register('cave-stew', () => {
-      effects.addEffect('well-fed', 120);
-      effects.notify('Well Fed · Natural recovery improved');
+      if (effects.addEffect('well-fed', 120)) {
+        effects.notify('Well Fed · Natural recovery improved');
+      }
     })
     .register('dried-cave-berries', () => effects.addEffect('well-fed', 45))
     .register('smoked-cave-shroom', () => effects.addEffect('warmth', 45))

@@ -246,7 +246,10 @@ describe('desert wildlife', () => {
       camel.position.x,
       camel.position.y + 0.8,
       camel.position.z,
-      createStack(ItemId.Cactus, 3)
+      createStack(ItemId.Cactus, 3),
+      undefined,
+      0.35,
+      'contents'
     );
     expect(camel.state.storage.every((slot: unknown) => slot === null)).toBe(true);
   });

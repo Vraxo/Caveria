@@ -23,6 +23,8 @@ const MAGNET_RADIUS = 1.95;
 const COLLECT_RADIUS = 0.72;
 const DESPAWN_SECONDS = 300;
 
+export type DroppedItemSource = 'loot' | 'player' | 'activity' | 'recovery' | 'contents';
+
 export class DroppedItemManager {
   private readonly scene: THREE.Scene;
   private readonly atlas: TextureAtlas;
@@ -34,7 +36,12 @@ export class DroppedItemManager {
   private readonly flatQuadGeo = new THREE.PlaneGeometry(0.38, 0.38);
   private readonly onPickup?: (itemId: ItemId) => void;
 
-  constructor(scene: THREE.Scene, atlas: TextureAtlas, onPickup?: (itemId: ItemId) => void) {
+  constructor(
+    scene: THREE.Scene,
+    atlas: TextureAtlas,
+    onPickup?: (itemId: ItemId) => void,
+    private readonly lootEnabled = true
+  ) {
     this.scene = scene;
     this.atlas = atlas;
     this.onPickup = onPickup;
@@ -50,8 +57,11 @@ export class DroppedItemManager {
     wz: number,
     stack: ItemStack,
     customVel?: THREE.Vector3,
-    pickupDelay = 0.35
-  ): void {
+    pickupDelay = 0.35,
+    source: DroppedItemSource = 'loot'
+  ): boolean {
+    if (source === 'loot' && !this.lootEnabled) return false;
+
     const group = new THREE.Group();
     const mesh = this.createVisualMesh(stack.id);
     group.add(mesh);
@@ -78,6 +88,7 @@ export class DroppedItemManager {
       pickupDelay,
       bobOffset: Math.random() * Math.PI * 2,
     });
+    return true;
   }
 
   public findNearestPosition(

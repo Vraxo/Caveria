@@ -221,7 +221,8 @@ export class BlockInteractionController {
       eye.z + direction.z * 0.45,
       stack,
       velocity,
-      1.15
+      1.15,
+      'player'
     );
   }
 
@@ -415,7 +416,8 @@ export class BlockInteractionController {
         result.worldDrop.position.z,
         result.worldDrop.stack,
         result.worldDrop.velocity,
-        result.worldDrop.pickupDelay
+        result.worldDrop.pickupDelay,
+        'activity'
       );
     }
     if (result.animation === 'place') this.heldItemView.triggerPlace();

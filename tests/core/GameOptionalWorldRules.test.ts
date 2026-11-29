@@ -54,6 +54,30 @@ describe('Game optional world rules', () => {
     expect(furnaces.snapshot).toHaveBeenCalledOnce();
   });
 
+  it('skips ambient soundscape updates when world ambience is disabled', () => {
+    const participants: Array<{
+      id: string;
+      updates?: Record<string, (dt: number) => void>;
+      snapshot?: () => unknown;
+    }> = [];
+    const features = {
+      register(participant: typeof participants[number]) {
+        participants.push(participant);
+        return this;
+      },
+    };
+    const profile = setMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'world-ambience', false);
+    const game = Object.assign(Object.create(Game.prototype) as object, {
+      features,
+      featureProfile: profile,
+    });
+
+    invokePrivate('registerFeatureParticipants', game);
+
+    expect(participants.some(({ id }) => id === 'ambient-audio')).toBe(false);
+    expect(participants.some(({ id }) => id === 'atmosphere')).toBe(true);
+  });
+
   it('leaves the ordinary E-key inventory entry point available independently of crafting', () => {
     const clearTarget = vi.fn();
     const openInventory = vi.fn();

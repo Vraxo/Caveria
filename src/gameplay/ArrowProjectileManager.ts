@@ -137,7 +137,8 @@ export class ArrowProjectileManager {
       arrow.position.z,
       createStack(ItemId.Arrow),
       new THREE.Vector3(0, 0.7, 0),
-      0.35
+      0.35,
+      'recovery'
     );
     this.remove(index);
   }
