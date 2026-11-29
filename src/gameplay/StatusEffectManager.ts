@@ -56,7 +56,6 @@ export class StatusEffectManager {
       this.vitals.setUnderwaterAirDrainMultiplier(1);
       if (!creativeMode) this.updateContactHazards(dt);
       this.updateMessageTimer(dt);
-      this.render();
       return;
     }
 
