@@ -2,6 +2,28 @@
 
 Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics; v3 added water survival; v4 added per-world surface and cavern biome selections; v5 added optional weather; v6 added optional fishing; v7 added optional farming; v8 added beds, sleep, and bed respawn; v9 added hunger and exhaustion; v10 added air survival; v11 added fall damage; v12 added optional surface wildlife, cavern creatures, day/night, and combat/armor rules; v13 added optional crafting/smelting, chest storage, and Creative mode access; and v14 adds status effects, loot drops, and world ambience. Migrations preserve existing choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
 
+## Design goal: optional systems should be cheap when off
+
+A world option is intended to control both gameplay and the incremental runtime cost of its system. When a substantial optional feature is disabled, avoid importing or constructing its dedicated implementation and do not register its simulation, interaction, rendering, or audio updates. Keep feature behavior in its own module where practical; the `Game` composition root may wire dependencies and register the enabled participant, but avoid spreading feature-specific branches through unrelated systems.
+
+Disabled options must not cause that feature's gameplay side effects. Preserve saved feature state as dormant data rather than deleting it; retaining those snapshots is an intentional memory cost for save compatibility. Prefer retaining compact data over constructing and ticking a disabled subsystem solely to preserve it. Shared infrastructure may remain active when another enabled/core behavior needs it (for example, a clear-weather adapter, contact hazards, or simulation of allowed/existing dropped items). Document such exceptions and their reason instead of claiming a disabled feature is free.
+
+**Compatibility policy:** the current default and Standard Survival preset enable all options, and migrations enable newly introduced rules to preserve established gameplay. The current UX is therefore opt-out, not opt-in. Keep this policy explicit; changing defaults or migration behavior is a product/save-compatibility decision, not a cleanup refactor.
+
+### Current cost notes
+
+Several large systems already follow the deferred-loading pattern: mob packs, temperature, water survival, weather, fishing, farming, and beds are dynamically imported and constructed only when selected. Other rules are lighter gates around shared services and are not fully unloaded: `DayNightCycle` still builds and updates the fixed-day sky; `StatusEffectManager` remains active for contact hazards and currently renders its hidden HUD on update; `DroppedItemManager` remains active for permitted and already-existing drops; furnace/chest managers retain dormant snapshots; and `AudioManager` owns an ambience object even when its update participant is omitted. These paths preserve independent gameplay or save state, but still have baseline cost. There is no runtime CPU/heap benchmark yet, so cost claims beyond the module-splitting behavior are qualitative.
+
+### Extension and acceptance checklist
+
+For each new or changed option:
+
+1. Load and construct substantial feature code only when selected; register no disabled update/input/render/audio callbacks.
+2. Keep the enabled behavior behind a feature-owned API and keep neighboring options independent; make required cross-feature dependencies explicit.
+3. Define what happens to saved state while disabled. Preserve it inert when required, and avoid unnecessary copies or live managers.
+4. Test both enabled and disabled behavior, including construction/registration gates, gameplay side effects, migration defaults, and dormant-state preservation.
+5. For costly features, inspect production chunking and measure frame time/heap in a representative browser profile before claiming the off path is zero-cost.
+
 Surface and cavern biome choices are part of world identity and are sent to both synchronous generation and chunk workers. Disabled biomes are excluded from selection and decoration; `Meadows` and `Dripstone Depths` remain as safe baseline biomes if their categories are otherwise empty.
 
 The `desert-wildlife` pack includes Camels, Scorpions, Snakes, Lizards, and Vultures. It and the core `surface-wildlife` (Chickens, Sheep, Rabbits, and Polar Bears) and `cavern-creatures` (Cave Crawlers and Crystal Mites) packs are selected per world and loaded with dynamic imports during asynchronous initialization. Disabled packs are not imported, constructed, or registered. Their saved creature snapshots remain dormant in the save instead of being discarded, so loading an older or re-enabled profile can restore them.
