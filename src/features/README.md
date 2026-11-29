@@ -1,6 +1,6 @@
 # World feature profiles
 
-Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics, v3 added water survival, v4 added per-world surface and cavern biome selections, v5 added optional weather, v6 added optional fishing, and v7 adds optional farming. Migrations preserve existing mob, biome, and mechanic choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
+Feature profiles are saved per world because mob availability and gameplay rules affect world identity. `WorldFeatureProfile` is versioned independently from the broader save format; saves without a profile normalize to the current default profile. Profile v2 added mechanics; v3 added water survival; v4 added per-world surface and cavern biome selections; v5 added optional weather; v6 added optional fishing; v7 added optional farming; v8 added beds, sleep, and bed respawn; v9 added hunger and exhaustion; v10 added air survival; and v11 adds fall damage. Migrations preserve existing mob, biome, and mechanic choices while enabling newly introduced features by default; versioned new-world URLs make explicit selections unambiguous.
 
 Surface and cavern biome choices are part of world identity and are sent to both synchronous generation and chunk workers. Disabled biomes are excluded from selection and decoration; `Meadows` and `Dripstone Depths` remain as safe baseline biomes if their categories are otherwise empty.
 
@@ -13,6 +13,14 @@ The first optional mechanic is `temperature`, enabled by default. When disabled,
 `fishing` loads the bobber, bite timing, catch selection, splash, and feedback simulation only when enabled. It is independent of `water-survival`: disabling it leaves source-water quality, bottled-water interactions, fish already in inventories, and Water Breathing items unchanged. When off, fishing rods do not cast and fishing visuals do not update.
 
 `farming` loads plot management only when enabled. Off stops tilling, planting, growth, harvesting, drying, and trampling, while saved plot snapshots remain dormant instead of being discarded. World blocks remain editable, and breaking farmland clears a crop block above it. Farming is independent of weather and water survival: rain hydrates crops only when weather is enabled, while nearby water works regardless.
+
+`beds` loads bed placement, sleeping, time skipping, and bed-based respawn only when enabled. Off prevents placing or using beds and respawns at the world spawn; saved bed and respawn snapshots remain dormant. Existing bed blocks can still be broken, which removes both halves, drops one bed, and clears the matching dormant respawn state.
+
+`hunger` controls hunger and saturation drain, exhaustion from actions and movement, starvation damage, sprint restrictions, and the hunger HUD while keeping health and air survival independent. Off preserves saved hunger values, removes exhaustion and starvation, permits sprinting, and uses full-hunger passive regeneration. Food remains consumable for its special effects, but nutrition does not alter the saved hunger values.
+
+`air-survival` controls underwater air depletion, drowning damage, and the air HUD. Off hides the air meter and prevents air loss and drowning damage; water movement and Water Breathing effects remain available. Air is not persisted, so re-enabling the mechanic starts with a full meter.
+
+`fall-damage` controls impact damage from hard landings. Off prevents fall damage while leaving falling, movement, landing audio, and other damage sources unchanged.
 
 `weather` loads the particle, lightning, and natural-cycle simulation only when enabled. A lightweight clear-sky environment keeps dependent systems coherent without that module: no precipitation, storms, lightning, weather movement penalty, rain-fed crops, or extinguished campfires. Sky exposure and ambient daylight remain available to other systems.
 

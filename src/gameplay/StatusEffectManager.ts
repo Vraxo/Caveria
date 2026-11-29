@@ -151,7 +151,8 @@ export class StatusEffectManager {
       }
     } else this.healingTick = 2;
 
-    if (this.has('well-fed') && this.vitals.hunger >= 12) {
+    const hungerSatisfied = this.vitals.hungerMechanicsEnabled === false || this.vitals.hunger >= 12;
+    if (this.has('well-fed') && hungerSatisfied) {
       this.wellFedTick -= dt;
       if (this.wellFedTick <= 0) {
         this.wellFedTick = 5;

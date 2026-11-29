@@ -234,6 +234,7 @@
         text-shadow: 1px 1px 0 #713f12, 0 0 4px rgba(250, 204, 21, 0.45);
       }
       #armor-pips.hidden { display: none; }
+      #hunger-pips.hidden { display: none; }
       #air-meter { color: #7dd3fc; font-size: 13px; letter-spacing: 2px; text-shadow: 1px 1px #083344; }
       #air-meter.hidden { display: none; }
       #temperature-hud {
@@ -1816,6 +1817,34 @@
           <span class="world-option-copy">
             <strong>Farming and Crops</strong>
             <small>Hoe tilling, planting, hydration, crop growth, harvesting, drying, and trampling. Off disables farm interactions and freezes saved crop plots; breaking farmland still clears a crop above it.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-beds-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Beds, Sleep, and Respawn</strong>
+            <small>Place beds, sleep through the night, and set a bed respawn point. Off disables bed placement, sleeping, and bed respawn; saved beds remain dormant and can still be broken for a bed item.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-hunger-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Hunger and Exhaustion</strong>
+            <small>Hunger and saturation drain over time and through activity; starvation can damage the player and empty hunger limits sprinting. Off hides the hunger meter, stops exhaustion and starvation, allows sprinting, and keeps health regeneration at full-hunger rates. Food remains usable for special effects, but nutrition does not change saved hunger.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-air-survival-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Air and Drowning</strong>
+            <small>Air drains underwater and can cause drowning damage. Off hides the air meter and prevents air depletion and drowning while preserving water movement and Water Breathing effects.</small>
+          </span>
+        </label>
+        <label class="world-option">
+          <input id="world-fall-damage-input" type="checkbox" checked />
+          <span class="world-option-copy">
+            <strong>Fall Damage</strong>
+            <small>Hard landings can hurt or kill. Off prevents impact damage while leaving falling, movement, landing sounds, and other damage sources unchanged.</small>
           </span>
         </label>
         <div class="menu-row">

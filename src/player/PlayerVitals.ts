@@ -35,7 +35,10 @@ export class PlayerVitals {
   constructor(
     private readonly onDeath: () => void,
     private readonly onRespawn: () => void,
-    private readonly onTitle: () => void
+    private readonly onTitle: () => void,
+    private readonly hungerEnabled = true,
+    private readonly airSurvivalEnabled = true,
+    private readonly fallDamageEnabled = true
   ) {
     document.getElementById('respawn-button')!.addEventListener('click', () => this.respawn());
     document.getElementById('death-title-button')!.addEventListener('click', () => {
@@ -45,11 +48,13 @@ export class PlayerVitals {
     });
     this.render();
     this.renderHunger();
+    this.renderAir(false);
   }
 
   public get maxHealth(): number { return MAX_HEALTH; }
   public get maxHunger(): number { return MAX_HUNGER; }
-  public get canSprint(): boolean { return this.hunger > 0; }
+  public get canSprint(): boolean { return !this.hungerEnabled || this.hunger > 0; }
+  public get hungerMechanicsEnabled(): boolean { return this.hungerEnabled; }
   public get knockbackMultiplier(): number { return this.armor?.knockbackMultiplier ?? 1; }
 
   public attachArmor(armor: ArmorManager): void {
@@ -72,7 +77,7 @@ export class PlayerVitals {
     this.flashEl.classList.toggle('active', this.flashTimer > 0);
     if (this.dead) return;
 
-    if (underwater && !creativeMode) {
+    if (this.airSurvivalEnabled && underwater && !creativeMode) {
       this.air = Math.max(0, this.air - dt * this.underwaterAirDrainMultiplier);
       if (this.air <= 0) {
         this.drowningDamageTimer -= dt;
@@ -85,7 +90,7 @@ export class PlayerVitals {
       this.air = Math.min(MAX_AIR, this.air + dt * 4);
       this.drowningDamageTimer = 0;
     }
-    this.renderAir(underwater && !creativeMode);
+    this.renderAir(underwater && !creativeMode && this.airSurvivalEnabled);
 
     if (creativeMode) {
       this.regenerationTimer = 4;
@@ -95,7 +100,7 @@ export class PlayerVitals {
 
     // Even sheltering indefinitely has a very small metabolic cost.
     this.addExhaustion(dt * 0.005);
-    if (this.hunger >= 18 && this.health < MAX_HEALTH) {
+    if ((!this.hungerEnabled || this.hunger >= 18) && this.health < MAX_HEALTH) {
       this.regenerationTimer -= dt;
       if (this.regenerationTimer <= 0) {
         this.health++;
@@ -107,7 +112,7 @@ export class PlayerVitals {
       this.regenerationTimer = 4;
     }
 
-    if (this.hunger <= 0) {
+    if (this.hungerEnabled && this.hunger <= 0) {
       this.starvationTimer -= dt;
       if (this.starvationTimer <= 0) {
         this.starvationTimer = 4;
@@ -128,7 +133,7 @@ export class PlayerVitals {
   }
 
   public addExhaustion(amount: number): void {
-    if (this.dead || this.invulnerable || amount <= 0) return;
+    if (!this.hungerEnabled || this.dead || this.invulnerable || amount <= 0) return;
     this.exhaustion += amount * this.exhaustionMultiplier;
     let changed = false;
     while (this.exhaustion >= EXHAUSTION_PER_POINT) {
@@ -146,7 +151,9 @@ export class PlayerVitals {
   }
 
   public eat(nutrition: number, saturation: number): boolean {
-    if (this.dead || nutrition <= 0 || this.hunger >= MAX_HUNGER) return false;
+    if (this.dead || nutrition <= 0) return false;
+    if (!this.hungerEnabled) return true;
+    if (this.hunger >= MAX_HUNGER) return false;
     this.hunger = Math.min(MAX_HUNGER, this.hunger + nutrition);
     this.saturation = Math.min(this.hunger, this.saturation + Math.max(0, saturation));
     this.starvationTimer = 4;
@@ -184,7 +191,7 @@ export class PlayerVitals {
   }
 
   public applyFallDamage(impactVelocity: number): void {
-    if (impactVelocity >= -11 || this.dead) return;
+    if (!this.fallDamageEnabled || impactVelocity >= -11 || this.dead) return;
     const damage = Math.max(1, Math.floor((-impactVelocity - 8) / 2.8));
     this.damage(damage, 'fall');
   }
@@ -217,8 +224,10 @@ export class PlayerVitals {
 
   private resetForRespawn(): void {
     this.health = MAX_HEALTH;
-    this.hunger = MAX_HUNGER;
-    this.saturation = 5;
+    if (this.hungerEnabled) {
+      this.hunger = MAX_HUNGER;
+      this.saturation = 5;
+    }
     this.air = MAX_AIR;
     this.exhaustion = 0;
     this.dead = false;
@@ -243,6 +252,8 @@ export class PlayerVitals {
 
   private renderHunger(): void {
     this.hungerEl.replaceChildren();
+    this.hungerEl.classList.toggle('hidden', !this.hungerEnabled);
+    if (!this.hungerEnabled) return;
     for (let pip = 0; pip < MAX_HUNGER / 2; pip++) {
       const element = document.createElement('span');
       element.className = 'hunger-pip';
@@ -255,8 +266,9 @@ export class PlayerVitals {
   }
 
   private renderAir(visible: boolean): void {
-    this.airEl.classList.toggle('hidden', !visible);
-    if (visible) {
+    const shouldShow = visible && this.airSurvivalEnabled;
+    this.airEl.classList.toggle('hidden', !shouldShow);
+    if (shouldShow) {
       const bubbles = Math.ceil(this.air);
       this.airEl.textContent = `${'●'.repeat(bubbles)}${'○'.repeat(MAX_AIR - bubbles)}`;
     }
