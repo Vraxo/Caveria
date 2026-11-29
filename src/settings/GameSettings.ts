@@ -3,6 +3,9 @@
  * Stored in localStorage; missing or invalid values fall back to defaults.
  */
 
+import { isTouchDevice } from '../core/DeviceCapabilities';
+export { isTouchDevice } from '../core/DeviceCapabilities';
+
 const STORAGE_KEY = 'caveria-settings-v1';
 
 export interface GameSettings {
@@ -16,8 +19,10 @@ export interface GameSettings {
 export const MIN_CHUNK_RENDER_DISTANCE = 4;
 export const MAX_CHUNK_RENDER_DISTANCE = 16;
 
-/** Default chunk render distance — doubled from the original 5-chunk value. */
+/** Desktop default chunk render distance — doubled from the original 5-chunk value. */
 export const DEFAULT_CHUNK_RENDER_DISTANCE = 10;
+/** Lower first-run render distance on touch devices to keep mobile chunk/draw-call load manageable. */
+export const MOBILE_DEFAULT_CHUNK_RENDER_DISTANCE = 5;
 
 /** Default built-in procedural texture pack id. */
 export const DEFAULT_TEXTURE_PACK = 'default';
@@ -27,9 +32,16 @@ const DEFAULTS: GameSettings = {
   texturePack: DEFAULT_TEXTURE_PACK,
 };
 
-function normalizeChunkRenderDistance(value: unknown): number {
+/** Touch-capable devices receive conservative first-run rendering defaults; saved user choices still win. */
+function defaultChunkRenderDistance(): number {
+  return isTouchDevice()
+    ? MOBILE_DEFAULT_CHUNK_RENDER_DISTANCE
+    : DEFAULT_CHUNK_RENDER_DISTANCE;
+}
+
+function normalizeChunkRenderDistance(value: unknown, fallback: number): number {
   const distance = typeof value === 'number' ? value : NaN;
-  if (!Number.isFinite(distance) || distance < 1) return DEFAULTS.chunkRenderDistance;
+  if (!Number.isFinite(distance) || distance < 1) return fallback;
   return Math.min(
     MAX_CHUNK_RENDER_DISTANCE,
     Math.max(MIN_CHUNK_RENDER_DISTANCE, Math.floor(distance))
@@ -46,15 +58,16 @@ function normalizeTexturePack(value: unknown): string {
 }
 
 export function readSettings(): GameSettings {
+  const fallbackDistance = defaultChunkRenderDistance();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const saved = raw ? (JSON.parse(raw) as Partial<GameSettings>) : {};
     return {
-      chunkRenderDistance: normalizeChunkRenderDistance(saved.chunkRenderDistance),
+      chunkRenderDistance: normalizeChunkRenderDistance(saved.chunkRenderDistance, fallbackDistance),
       texturePack: normalizeTexturePack(saved.texturePack),
     };
   } catch {
-    return { ...DEFAULTS };
+    return { chunkRenderDistance: fallbackDistance, texturePack: DEFAULTS.texturePack };
   }
 }
 
@@ -63,7 +76,8 @@ export function updateSettings(partial: Partial<GameSettings>): GameSettings {
   const current = readSettings();
   const next: GameSettings = {
     chunkRenderDistance: normalizeChunkRenderDistance(
-      partial.chunkRenderDistance ?? current.chunkRenderDistance
+      partial.chunkRenderDistance ?? current.chunkRenderDistance,
+      current.chunkRenderDistance
     ),
     texturePack: normalizeTexturePack(partial.texturePack ?? current.texturePack),
   };

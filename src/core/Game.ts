@@ -80,7 +80,7 @@ import { CHUNK_SIZE } from '../world/Chunk';
 import { hashString } from '../world/Noise';
 import { World } from '../world/World';
 import { GameFeatureRegistry } from './GameFeatureRegistry';
-import { Input } from './Input';
+import { Input, isTouchDevice } from './Input';
 
 const INITIAL_SKY_COLOR = 0x7ec4f8;
 
@@ -159,7 +159,8 @@ export class Game {
       antialias: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const pixelRatioLimit = isTouchDevice() ? 1.25 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioLimit));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setClearColor(INITIAL_SKY_COLOR);
 
