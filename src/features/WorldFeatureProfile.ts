@@ -9,7 +9,7 @@ import {
   type SurfaceBiome,
 } from '../Biomes/BiomeTypes';
 
-export const WORLD_FEATURE_PROFILE_VERSION = 12 as const;
+export const WORLD_FEATURE_PROFILE_VERSION = 13 as const;
 
 export const MOB_PACK_IDS = [
   'desert-wildlife',
@@ -20,7 +20,7 @@ export type MobPackId = typeof MOB_PACK_IDS[number];
 
 export const MECHANIC_IDS = [
   'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival',
-  'fall-damage', 'day-night', 'combat',
+  'fall-damage', 'day-night', 'combat', 'crafting', 'chest-storage', 'creative-mode',
 ] as const;
 export type MechanicId = typeof MECHANIC_IDS[number];
 
@@ -36,6 +36,7 @@ const V10_MECHANIC_IDS = [
   'temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival',
 ] as const;
 const V11_MECHANIC_IDS = [...V10_MECHANIC_IDS, 'fall-damage'] as const;
+const V12_MECHANIC_IDS = [...V11_MECHANIC_IDS, 'day-night', 'combat'] as const;
 const PRE_V12_MOB_PACK_IDS = ['desert-wildlife'] as const;
 const NEW_MOB_PACK_IDS = ['surface-wildlife', 'cavern-creatures'] as const;
 
@@ -273,6 +274,22 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     );
   }
 
+  // Profile v12 added day/night and combat; preserve its selections and enable new world rules.
+  if (
+    profile.version === 12
+    && Array.isArray(profile.enabledMobPacks)
+    && Array.isArray(profile.enabledMechanics)
+    && Array.isArray(profile.enabledSurfaceBiomes)
+    && Array.isArray(profile.enabledCavernBiomes)
+  ) {
+    return createProfile(
+      filterIds(profile.enabledMobPacks, MOB_PACK_IDS),
+      migrateMechanics(profile.enabledMechanics, V12_MECHANIC_IDS),
+      profile.enabledSurfaceBiomes,
+      profile.enabledCavernBiomes
+    );
+  }
+
   if (
     profile.version !== WORLD_FEATURE_PROFILE_VERSION
     || !Array.isArray(profile.enabledMobPacks)
@@ -377,6 +394,14 @@ export function parseWorldFeatureProfile(params: URLSearchParams): WorldFeatureP
     return createProfile(
       migratedMobPacks,
       migratedMechanics(V11_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
+    );
+  }
+  if (version === 12) {
+    return createProfile(
+      filterIds(parsedMobPacks, MOB_PACK_IDS),
+      migratedMechanics(V12_MECHANIC_IDS),
       surfaceBiomes,
       cavernBiomes
     );

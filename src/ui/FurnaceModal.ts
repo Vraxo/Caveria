@@ -65,12 +65,15 @@ export class FurnaceModal {
     });
   }
 
-  public open(x: number, y: number, z: number): void {
-    this.state = this.furnaces.getOrCreate(x, y, z);
-    this.titleEl.textContent = this.furnaces.isCampfire(this.state) ? 'Campfire Cooking' : 'Furnace';
+  public open(x: number, y: number, z: number): boolean {
+    const state = this.furnaces.getOrCreate(x, y, z);
+    if (!state) return false;
+    this.state = state;
+    this.titleEl.textContent = this.furnaces.isCampfire(state) ? 'Campfire Cooking' : 'Furnace';
     this.isOpen = true;
     this.modalEl.classList.remove('hidden');
     this.renderAll();
+    return true;
   }
 
   public close(): void {

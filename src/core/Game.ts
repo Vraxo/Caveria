@@ -125,6 +125,9 @@ export class Game {
   private readonly seedLabel: string;
   private readonly initialSpawnPos: THREE.Vector3;
   private readonly featureProfile: WorldFeatureProfile;
+  private readonly craftingEnabled: boolean;
+  private readonly chestStorageEnabled: boolean;
+  private readonly creativeModeAccessEnabled: boolean;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
   private readonly savedBedSnapshots: BedSnapshot[];
@@ -190,6 +193,9 @@ export class Game {
     );
     const savedGame = this.persistence.load();
     this.featureProfile = savedGame?.featureProfile ?? requestedFeatureProfile;
+    this.craftingEnabled = isMechanicEnabled(this.featureProfile, 'crafting');
+    this.chestStorageEnabled = isMechanicEnabled(this.featureProfile, 'chest-storage');
+    this.creativeModeAccessEnabled = isMechanicEnabled(this.featureProfile, 'creative-mode');
     this.dayNight = new DayNightCycle(
       this.scene,
       isMechanicEnabled(this.featureProfile, 'day-night')
@@ -245,12 +251,14 @@ export class Game {
       this.audio,
       this.weather,
       savedGame?.furnaces,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack)
+      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
+      this.craftingEnabled
     );
     this.chests = new ChestManager(
       this.world,
       savedGame?.chests,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack)
+      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
+      this.chestStorageEnabled
     );
     const combatEnabled = isMechanicEnabled(this.featureProfile, 'combat');
     this.vitals = new PlayerVitals(
@@ -321,7 +329,7 @@ export class Game {
     );
     if (savedGame) {
       this.hotbar.selectIndex(savedGame.selectedHotbar);
-      this.creativeMode = savedGame.creativeMode;
+      this.creativeMode = this.creativeModeAccessEnabled && savedGame.creativeMode;
     }
     const waterSurvivalEnabled = isMechanicEnabled(this.featureProfile, 'water-survival');
     const consumables = createSurvivalConsumableRegistry(
@@ -331,7 +339,9 @@ export class Game {
       waterSurvivalEnabled
     );
     const blockBehaviors = createDefaultBlockBehaviorRegistries({
-      onOpenWorkbench: () => this.openInventoryScreen(3),
+      onOpenWorkbench: () => {
+        if (this.craftingEnabled) this.openInventoryScreen(3);
+      },
       onOpenFurnace: (x, y, z) => this.openFurnaceScreen(x, y, z),
       onOpenChest: (x, y, z) => this.openChestScreen(x, y, z),
       onUseBed: (x, y, z) => this.beds?.use(x, y, z),
@@ -385,7 +395,8 @@ export class Game {
       this.armor,
       (overflow) => this.interactions.tossStackFromPlayer(overflow),
       () => this.closeInventoryAndResume(),
-      isMechanicEnabled(this.featureProfile, 'fishing')
+      isMechanicEnabled(this.featureProfile, 'fishing'),
+      this.craftingEnabled
     );
     this.furnaceModal = new FurnaceModal(
       this.inventory,
@@ -764,16 +775,23 @@ export class Game {
       });
     }
 
-    this.features
-      .register({
-        id: 'furnaces',
-        updates: { 'frame-start': (dt) => this.furnaces.update(dt) },
+    if (isMechanicEnabled(this.featureProfile, 'crafting')) {
+      this.features
+        .register({
+          id: 'furnaces',
+          updates: { 'frame-start': (dt) => this.furnaces.update(dt) },
+          snapshot: () => ({ furnaces: this.furnaces.snapshot() }),
+        })
+        .register({
+          id: 'furnace-ui',
+          updates: { 'frame-start': (dt) => this.furnaceModal.update(dt) },
+        });
+    } else {
+      this.features.register({
+        id: 'furnaces-disabled-state',
         snapshot: () => ({ furnaces: this.furnaces.snapshot() }),
-      })
-      .register({
-        id: 'furnace-ui',
-        updates: { 'frame-start': (dt) => this.furnaceModal.update(dt) },
       });
+    }
 
     if (isMechanicEnabled(this.featureProfile, 'fishing')) {
       this.features.register({
@@ -910,8 +928,8 @@ export class Game {
 
   private openFurnaceScreen(x: number, y: number, z: number): void {
     this.interactions.clearTarget();
+    if (!this.furnaceModal.open(x, y, z)) return;
     this.audio.playInventoryOpen();
-    this.furnaceModal.open(x, y, z);
     this.overlay.openGameplayModal();
   }
 
@@ -1080,7 +1098,7 @@ export class Game {
         this.overlay.updateStatus(this.creativeMode, this.player.flyMode);
       }
 
-      if (this.input.consumeKeyPress('KeyC')) {
+      if (this.input.consumeKeyPress('KeyC') && this.creativeModeAccessEnabled) {
         this.toggleCreativeMode();
       }
 
@@ -1192,6 +1210,7 @@ export class Game {
   }
 
   private toggleCreativeMode(): void {
+    if (!this.creativeModeAccessEnabled) return;
     this.creativeMode = !this.creativeMode;
     this.audio.playModeToggle();
     if (this.creativeMode) {

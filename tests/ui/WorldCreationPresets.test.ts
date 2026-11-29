@@ -25,6 +25,9 @@ const checkboxIds = [
   'world-fishing-input',
   'world-farming-input',
   'world-beds-input',
+  'world-crafting-input',
+  'world-chest-storage-input',
+  'world-creative-mode-input',
 ];
 
 describe('world creation presets', () => {
@@ -51,6 +54,7 @@ describe('world creation presets', () => {
       );
     }
     expect(getWorldPresetDescription('relaxed')).toContain('disables creature combat');
+    expect(getWorldPresetDescription('relaxed')).toContain('crafting, storage, and Creative access');
   });
 
   it('preserves manual values for Custom', () => {

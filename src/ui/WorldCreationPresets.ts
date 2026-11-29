@@ -25,7 +25,7 @@ export function getWorldPresetDescription(preset: WorldCreationPreset): string {
     case 'standard':
       return 'Standard Survival: all optional biomes and gameplay systems are enabled.';
     case 'relaxed':
-      return 'Relaxed: keeps biomes, day and night, wildlife, weather, and activities; disables creature combat, temperature, water needs, hunger, air loss, and fall damage.';
+      return 'Relaxed: keeps biomes, day and night, wildlife, weather, activities, crafting, storage, and Creative access; disables creature combat, temperature, water needs, hunger, air loss, and fall damage.';
     case 'custom':
       return 'Custom: preserves your current choices. Editing any option switches to this preset.';
   }

@@ -39,7 +39,8 @@ export class FurnaceManager {
     private readonly audio: AudioManager,
     private readonly weather: WeatherEnvironment,
     snapshots: FurnaceStateSnapshot[] | undefined,
-    private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void
+    private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void,
+    private readonly enabled = true
   ) {
     for (const snapshot of snapshots ?? []) {
       this.states.set(this.key(snapshot.x, snapshot.y, snapshot.z), this.cloneState(snapshot));
@@ -47,6 +48,8 @@ export class FurnaceManager {
   }
 
   public update(dt: number): void {
+    // Disabled furnaces and campfires keep their exact saved fuel/progress state dormant.
+    if (!this.enabled) return;
     let anyBurning = false;
     for (const [key, state] of this.states) {
       if (!this.world.isPositionLoaded(state.x, state.z)) continue;
@@ -109,10 +112,12 @@ export class FurnaceManager {
   }
 
   public getRecipe(state: FurnaceStateSnapshot, stack: ItemStack | null): FurnaceRecipe | null {
+    if (!this.enabled) return null;
     return getCookingRecipe(stack, this.isCampfire(state));
   }
 
-  public getOrCreate(x: number, y: number, z: number): FurnaceStateSnapshot {
+  public getOrCreate(x: number, y: number, z: number): FurnaceStateSnapshot | null {
+    if (!this.enabled) return null;
     const coords = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) };
     const key = this.key(coords.x, coords.y, coords.z);
     let state = this.states.get(key);
@@ -132,6 +137,8 @@ export class FurnaceManager {
   }
 
   public breakAt(x: number, y: number, z: number): void {
+    // Do not spill or discard saved machine contents when this world disables smelting.
+    if (!this.enabled) return;
     const key = this.key(x, y, z);
     const state = this.states.get(key);
     if (!state) return;
