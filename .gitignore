@@ -6,6 +6,9 @@ dist/
 build/
 release/
 
+# Benchmark output
+bench-results/
+
 # Logs
 *.log
 npm-debug.log*

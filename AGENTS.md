@@ -4,6 +4,10 @@
 
 - Every pull request should be marked for auto-merge once opened.
 
+## Performance
+
+- `npm run bench` runs the Node microbenchmarks in `bench/` (chunk generation, lighting, meshing). They measure CPU work only; frame-time and heap claims still need a browser profile. Do not add timing assertions or CI pass/fail thresholds to benchmarks — see `bench/README.md`.
+
 ## Optional world systems
 
 - Before adding or changing a per-world option, follow the design contract and acceptance checklist in `src/features/README.md`.

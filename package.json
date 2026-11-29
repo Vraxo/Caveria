@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run test:typecheck && npm run test && npm run build",
-    "test:typecheck": "tsc -p tsconfig.test.json"
+    "test:typecheck": "tsc -p tsconfig.test.json",
+    "bench": "vitest bench --run",
+    "bench:json": "vitest bench --run --outputJson=bench-results/bench.json"
   },
   "dependencies": {
     "three": "^0.170.0"

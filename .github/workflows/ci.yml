@@ -18,3 +18,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  # Informational only: reports timings, has no pass/fail threshold. Compare the artifact
+  # against a previous run with `npx vitest bench --run --compare <file>`.
+  benchmark:
+    name: "Benchmarks (informational)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run bench:json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-results
+          path: bench-results/bench.json
+          retention-days: 30
