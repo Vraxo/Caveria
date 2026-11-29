@@ -6,6 +6,7 @@ const RELAXED_DISABLED_OPTION_IDS = new Set([
   'world-hunger-input',
   'world-air-survival-input',
   'world-fall-damage-input',
+  'world-combat-input',
 ]);
 
 /** Returns the checked state a preset assigns to one world-creation checkbox. */
@@ -24,7 +25,7 @@ export function getWorldPresetDescription(preset: WorldCreationPreset): string {
     case 'standard':
       return 'Standard Survival: all optional biomes and gameplay systems are enabled.';
     case 'relaxed':
-      return 'Relaxed: keeps biomes, weather, wildlife, fishing, farming, and beds; disables temperature, water needs, hunger, air loss, and fall damage.';
+      return 'Relaxed: keeps biomes, day and night, wildlife, weather, and activities; disables creature combat, temperature, water needs, hunger, air loss, and fall damage.';
     case 'custom':
       return 'Custom: preserves your current choices. Editing any option switches to this preset.';
   }

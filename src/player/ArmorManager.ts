@@ -33,7 +33,8 @@ export class ArmorManager {
   constructor(
     snapshot: Partial<ArmorSnapshot> | undefined,
     private readonly onEquip: () => void,
-    private readonly onBreak: () => void
+    private readonly onBreak: () => void,
+    public readonly combatEnabled = true
   ) {
     this.restore(snapshot);
   }
@@ -80,11 +81,11 @@ export class ArmorManager {
   }
 
   public get knockbackMultiplier(): number {
-    return this.hasFullChitinSet ? 0.55 : 1;
+    return this.combatEnabled && this.hasFullChitinSet ? 0.55 : 1;
   }
 
   public mitigate(amount: number, cause: ArmorDamageCause): number {
-    if (amount <= 0 || (cause !== 'mob' && cause !== 'fall')) return amount;
+    if (!this.combatEnabled || amount <= 0 || (cause !== 'mob' && cause !== 'fall')) return amount;
     const points = this.armorPoints;
     if (points <= 0) return amount;
 
@@ -143,7 +144,7 @@ export class ArmorManager {
       element.textContent = '⬟';
       this.hudEl.append(element);
     }
-    this.hudEl.classList.toggle('hidden', points === 0);
-    this.hudEl.classList.toggle('gold-set', this.hasFullGoldSet);
+    this.hudEl.classList.toggle('hidden', !this.combatEnabled || points === 0);
+    this.hudEl.classList.toggle('gold-set', this.combatEnabled && this.hasFullGoldSet);
   }
 }

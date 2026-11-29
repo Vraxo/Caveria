@@ -48,7 +48,10 @@ export class MobManager implements MobRuntime {
   private readonly dormantSnapshots = new Map<MobEntityId, SavedMobSnapshot>();
   private nextEntityId = 1;
 
-  public constructor(species: Iterable<AnySpecies> = []) {
+  public constructor(
+    species: Iterable<AnySpecies> = [],
+    private readonly combatEnabled = true
+  ) {
     for (const behavior of species) this.register(behavior);
   }
 
@@ -266,6 +269,7 @@ export class MobManager implements MobRuntime {
   }
 
   public damage(hit: MobHit, amount: number, direction: THREE.Vector3): boolean {
+    if (!this.combatEnabled) return false;
     const entity = this.entitiesById.get(hit.entityId);
     if (!entity || entity.species !== hit.species || entity.hurtTimer > 0) return false;
 

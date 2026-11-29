@@ -96,6 +96,10 @@ export class BedManager {
       return;
     }
     this.respawnFootKey = this.key(bed.footX, bed.footY, bed.footZ);
+    if (!this.dayNight.enabled) {
+      this.showMessage('Respawn point set. Sleeping is disabled while day and night are off.');
+      return;
+    }
     if (!this.dayNight.isNight) {
       this.showMessage('Respawn point set. You can only sleep at night.');
       return;

@@ -19,7 +19,16 @@ const featureMocks = vi.hoisted(() => ({
   bedConstructions: vi.fn(),
   weatherConstructions: vi.fn(),
   weatherRestores: vi.fn(),
+  surfaceConstructions: vi.fn(),
+  cavernConstructions: vi.fn(),
   behaviors: [{ species: 'camel' }, { species: 'vulture' }],
+  surfaceBehaviors: [
+    { species: 'chicken' },
+    { species: 'sheep' },
+    { species: 'rabbit' },
+    { species: 'polar-bear' },
+  ],
+  cavernBehaviors: [{ species: 'crystal-mite' }, { species: 'cave-crawler' }],
 }));
 
 vi.mock('../../src/DesertWildlife/CamelRidingController', () => ({
@@ -34,6 +43,49 @@ vi.mock('../../src/DesertWildlife/createDesertWildlife', () => ({
   createDesertWildlife: (...args: unknown[]) => {
     featureMocks.createWildlife(...args);
     return featureMocks.behaviors;
+  },
+}));
+
+vi.mock('../../src/entities/ChickenSpecies', () => ({
+  createChickenSpecies: (...args: unknown[]) => {
+    featureMocks.surfaceConstructions('chicken', ...args);
+    return featureMocks.surfaceBehaviors[0];
+  },
+}));
+vi.mock('../../src/entities/SheepSpecies', () => ({
+  createSheepSpecies: (...args: unknown[]) => {
+    featureMocks.surfaceConstructions('sheep', ...args);
+    return featureMocks.surfaceBehaviors[1];
+  },
+}));
+vi.mock('../../src/entities/RabbitSpecies', () => ({
+  createRabbitSpecies: (...args: unknown[]) => {
+    featureMocks.surfaceConstructions('rabbit', ...args);
+    return featureMocks.surfaceBehaviors[2];
+  },
+}));
+vi.mock('../../src/entities/PolarBearSpecies', () => ({
+  PolarBearSpecies: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.surfaceConstructions('polar-bear', ...args);
+      return featureMocks.surfaceBehaviors[3] as never;
+    }
+  },
+}));
+vi.mock('../../src/entities/CrystalMiteSpecies', () => ({
+  CrystalMiteSpecies: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.cavernConstructions('crystal-mite', ...args);
+      return featureMocks.cavernBehaviors[0] as never;
+    }
+  },
+}));
+vi.mock('../../src/entities/CaveCrawlerSpecies', () => ({
+  CaveCrawlerSpecies: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.cavernConstructions('cave-crawler', ...args);
+      return featureMocks.cavernBehaviors[1] as never;
+    }
   },
 }));
 
@@ -183,7 +235,13 @@ describe('Game optional feature initialization', () => {
     expect(statusEffects.attachTemperature).not.toHaveBeenCalled();
     expect(featureMocks.camelConstructions).toHaveBeenCalledOnce();
     expect(featureMocks.createWildlife).toHaveBeenCalledOnce();
-    expect(mobs.register).toHaveBeenCalledTimes(featureMocks.behaviors.length);
+    expect(featureMocks.surfaceConstructions).toHaveBeenCalledTimes(4);
+    expect(featureMocks.cavernConstructions).toHaveBeenCalledTimes(2);
+    expect(mobs.register).toHaveBeenCalledTimes(
+      featureMocks.behaviors.length
+      + featureMocks.surfaceBehaviors.length
+      + featureMocks.cavernBehaviors.length
+    );
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
   });
 
@@ -203,7 +261,12 @@ describe('Game optional feature initialization', () => {
     expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
     expect(featureMocks.camelConstructions).not.toHaveBeenCalled();
     expect(featureMocks.createWildlife).not.toHaveBeenCalled();
-    expect(mobs.register).not.toHaveBeenCalled();
+    expect(featureMocks.surfaceConstructions).toHaveBeenCalledTimes(4);
+    expect(featureMocks.cavernConstructions).toHaveBeenCalledTimes(2);
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
+      ...featureMocks.surfaceBehaviors,
+      ...featureMocks.cavernBehaviors,
+    ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(statusEffects.attachTemperature.mock.invocationCallOrder[0])
       .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
@@ -231,13 +294,54 @@ describe('Game optional feature initialization', () => {
     expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
     expect(featureMocks.camelConstructions).toHaveBeenCalledOnce();
     expect(featureMocks.createWildlife).toHaveBeenCalledOnce();
-    expect(mobs.register.mock.calls.map(([behavior]) => behavior))
-      .toEqual(featureMocks.behaviors);
+    expect(featureMocks.surfaceConstructions).toHaveBeenCalledTimes(4);
+    expect(featureMocks.cavernConstructions).toHaveBeenCalledTimes(2);
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
+      ...featureMocks.behaviors,
+      ...featureMocks.surfaceBehaviors,
+      ...featureMocks.cavernBehaviors,
+    ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(mobs.register.mock.invocationCallOrder[0])
       .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
     expect(featureMocks.waterSurvivalConstructions.mock.invocationCallOrder[0])
       .toBeLessThan(mobs.restore.mock.invocationCallOrder[0]);
+  });
+
+  it('skips Surface Wildlife without affecting the other creature packs', async () => {
+    const profile = setMobPackEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'surface-wildlife',
+      false
+    );
+    const { game, mobs } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.surfaceConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.cavernConstructions).toHaveBeenCalledTimes(2);
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
+      ...featureMocks.behaviors,
+      ...featureMocks.cavernBehaviors,
+    ]);
+  });
+
+  it('skips Cavern Creatures without affecting the other creature packs', async () => {
+    const profile = setMobPackEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'cavern-creatures',
+      false
+    );
+    const { game, mobs } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.surfaceConstructions).toHaveBeenCalledTimes(4);
+    expect(featureMocks.cavernConstructions).not.toHaveBeenCalled();
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
+      ...featureMocks.behaviors,
+      ...featureMocks.surfaceBehaviors,
+    ]);
   });
 
   it('skips weather construction and attachment when weather is disabled', async () => {

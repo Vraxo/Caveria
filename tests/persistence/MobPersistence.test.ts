@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  DEFAULT_WORLD_FEATURE_PROFILE,
+  setMobPackEnabled,
+} from '../../src/features/WorldFeatureProfile';
 import { SAVE_VERSION, WorldPersistence } from '../../src/persistence/WorldPersistence';
 
 class MemoryStorage implements Storage {
@@ -77,7 +81,7 @@ describe('mob persistence sanitization', () => {
 
     const save = new WorldPersistence('quiet').load();
 
-    expect(save?.featureProfile.enabledMobPacks).toEqual([]);
+    expect(save?.featureProfile.enabledMobPacks).toEqual(['surface-wildlife', 'cavern-creatures']);
     expect(save?.mobs).toHaveLength(1);
     expect(save?.mobs[0]).toMatchObject({
       id: 3,
@@ -85,6 +89,50 @@ describe('mob persistence sanitization', () => {
       position: [4, 8, 12],
       state: { growthRemaining: 180, storage: [] },
     });
+  });
+
+  it('preserves core-creature snapshots when their packs are disabled', () => {
+    const featureProfile = setMobPackEnabled(
+      setMobPackEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'surface-wildlife', false),
+      'cavern-creatures',
+      false
+    );
+    localStorage.setItem('caveria:world:v1:quiet-core', JSON.stringify({
+      version: SAVE_VERSION,
+      seed: 'quiet-core',
+      featureProfile,
+      mobs: [
+        {
+          id: 21,
+          species: 'sheep',
+          position: [1, 3, 5],
+          velocity: [0, 0, 0],
+          health: 8,
+          age: 10,
+          hurtTimer: 0,
+          state: { sheared: true },
+        },
+        {
+          id: 22,
+          species: 'cave-crawler',
+          position: [2, 4, 6],
+          velocity: [0, 0, 0],
+          health: 14,
+          age: 12,
+          hurtTimer: 0,
+          state: { attackTimer: 2 },
+        },
+      ],
+    }));
+
+    const save = new WorldPersistence('quiet-core').load();
+
+    expect(save?.featureProfile.enabledMobPacks).toEqual(['desert-wildlife']);
+    expect(save?.mobs.map((mob) => mob.species)).toEqual(['sheep', 'cave-crawler']);
+    expect(save?.mobs.map((mob) => mob.state)).toEqual([
+      { sheared: true },
+      { attackTimer: 2 },
+    ]);
   });
 
   it('defaults missing mob data for older saves to an empty collection', () => {

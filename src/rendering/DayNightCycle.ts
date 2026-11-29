@@ -12,8 +12,9 @@ const TINT_MOONLIGHT = new THREE.Color(0.56, 0.68, 0.98);
 
 export class DayNightCycle {
   /** Normalized time of day in [0, 1): 0.0 = sunrise (06:00), 0.25 = noon (12:00), 0.5 = sunset (18:00), 0.75 = midnight (00:00) */
-  public timeOfDay = 0.18; // Start in crisp late morning
+  public timeOfDay: number;
   public paused = false;
+  public readonly enabled: boolean;
 
   public readonly skyColor = new THREE.Color();
   public readonly skyLightTint = new THREE.Color();
@@ -29,7 +30,10 @@ export class DayNightCycle {
   private readonly starsMat: THREE.PointsMaterial;
   private elapsed = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, enabled = true) {
+    this.enabled = enabled;
+    this.timeOfDay = enabled ? 0.18 : 0.25;
+
     // Sun disc
     const sunGeo = new THREE.PlaneGeometry(26, 26);
     this.sunMat = new THREE.MeshBasicMaterial({
@@ -81,21 +85,25 @@ export class DayNightCycle {
 
     this.group.renderOrder = -10;
     scene.add(this.group);
+    this.update(0, new THREE.Vector3());
   }
 
   public advanceTime(deltaFraction: number): void {
+    if (!this.enabled) return;
     this.timeOfDay = ((this.timeOfDay + deltaFraction) % 1 + 1) % 1;
   }
 
   public get isNight(): boolean {
-    return this.timeOfDay >= 0.52;
+    return this.enabled && this.timeOfDay >= 0.52;
   }
 
   public skipToMorning(): void {
+    if (!this.enabled) return;
     this.timeOfDay = 0.025;
   }
 
   public getFormattedClock(): string {
+    if (!this.enabled) return '12:00 (Fixed Day)';
     // timeOfDay = 0 -> 06:00, 0.25 -> 12:00, 0.5 -> 18:00, 0.75 -> 00:00
     const totalMinutes = Math.floor(((this.timeOfDay + 0.25) % 1) * 24 * 60);
     const hours = Math.floor(totalMinutes / 60);
@@ -113,7 +121,7 @@ export class DayNightCycle {
 
   public update(dt: number, playerPos: THREE.Vector3, cloudCover = 0): void {
     this.elapsed += dt;
-    if (!this.paused) {
+    if (this.enabled && !this.paused) {
       this.timeOfDay = (this.timeOfDay + dt / DEFAULT_DAY_LENGTH_SECONDS) % 1;
     }
 
@@ -126,7 +134,8 @@ export class DayNightCycle {
     // Anchor celestial dome to player so sun/moon/stars stay infinitely far
     this.group.position.copy(playerPos);
 
-    const angle = this.timeOfDay * Math.PI * 2;
+    const visualTimeOfDay = this.enabled ? this.timeOfDay : 0.25;
+    const angle = visualTimeOfDay * Math.PI * 2;
     const orbitRadius = 175;
     // Sun rises in +X, peaks at +Y (time=0.25), sets in -X (time=0.5)
     const sunX = Math.cos(angle) * orbitRadius;

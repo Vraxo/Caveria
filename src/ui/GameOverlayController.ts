@@ -117,6 +117,16 @@ export class GameOverlayController {
   private readonly worldDesertWildlifeEl = document.getElementById(
     'world-desert-wildlife-input'
   ) as HTMLInputElement;
+  private readonly worldSurfaceWildlifeEl = document.getElementById(
+    'world-surface-wildlife-input'
+  ) as HTMLInputElement;
+  private readonly worldCavernCreaturesEl = document.getElementById(
+    'world-cavern-creatures-input'
+  ) as HTMLInputElement;
+  private readonly worldDayNightEl = document.getElementById(
+    'world-day-night-input'
+  ) as HTMLInputElement;
+  private readonly worldCombatEl = document.getElementById('world-combat-input') as HTMLInputElement;
   private readonly worldTemperatureEl = document.getElementById(
     'world-temperature-input'
   ) as HTMLInputElement;
@@ -635,8 +645,18 @@ export class GameOverlayController {
       'desert-wildlife',
       this.worldDesertWildlifeEl.checked
     );
-    const withTemperature = setMechanicEnabled(
+    const withSurfaceWildlife = setMobPackEnabled(
       withWildlife,
+      'surface-wildlife',
+      this.worldSurfaceWildlifeEl.checked
+    );
+    const withCavernCreatures = setMobPackEnabled(
+      withSurfaceWildlife,
+      'cavern-creatures',
+      this.worldCavernCreaturesEl.checked
+    );
+    const withTemperature = setMechanicEnabled(
+      withCavernCreatures,
       'temperature',
       this.worldTemperatureEl.checked
     );
@@ -680,6 +700,8 @@ export class GameOverlayController {
       'fall-damage',
       this.worldFallDamageEl.checked
     );
+    featureProfile = setMechanicEnabled(featureProfile, 'day-night', this.worldDayNightEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'combat', this.worldCombatEl.checked);
     for (const [biomeId, input] of this.surfaceBiomeInputs) {
       featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);
     }

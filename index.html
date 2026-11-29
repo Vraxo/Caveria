@@ -2124,10 +2124,10 @@
           <summary class="world-section-summary">
             <span class="world-section-copy">
               <strong>Gameplay Systems</strong>
-              <small>Toggle survival rules, environment, and activities.</small>
+              <small>Toggle survival rules, world behavior, creatures, and activities.</small>
             </span>
             <span class="world-section-actions">
-              <span class="world-settings-count" data-option-count="world-gameplay-options">10 / 10 on</span>
+              <span class="world-settings-count" data-option-count="world-gameplay-options">14 / 14 on</span>
               <span class="world-disclosure-mark" aria-hidden="true"></span>
             </span>
           </summary>
@@ -2136,7 +2136,7 @@
               <summary class="world-option-category-summary">
                 <span class="world-category-title">Survival &amp; Environment</span>
                 <span class="world-section-actions">
-                  <span class="world-settings-count" data-option-count="world-survival-options">6 / 6 on</span>
+                  <span class="world-settings-count" data-option-count="world-survival-options">7 / 7 on</span>
                   <span class="world-disclosure-mark" aria-hidden="true"></span>
                 </span>
               </summary>
@@ -2160,6 +2160,13 @@
                   <span class="world-option-copy">
                     <strong>Weather and Precipitation</strong>
                     <small>Rain, snow, storms, lightning, weather movement effects, crop watering, and campfire rain protection. Off keeps the world clear and skips precipitation simulation.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-day-night-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Day and Night Cycle</strong>
+                    <small>World time advances through daylight and night, changing sky and lighting. Off holds a bright fixed daytime and preserves saved world time; time controls stop, nocturnal behavior stays inactive, and beds can still set respawn but cannot sleep.</small>
                   </span>
                 </label>
                 <label class="world-option">
@@ -2190,18 +2197,11 @@
               <summary class="world-option-category-summary">
                 <span class="world-category-title">Activities &amp; World Systems</span>
                 <span class="world-section-actions">
-                  <span class="world-settings-count" data-option-count="world-activities-options">4 / 4 on</span>
+                  <span class="world-settings-count" data-option-count="world-activities-options">3 / 3 on</span>
                   <span class="world-disclosure-mark" aria-hidden="true"></span>
                 </span>
               </summary>
               <div class="world-option-list" id="world-activities-options">
-                <label class="world-option">
-                  <input id="world-desert-wildlife-input" type="checkbox" checked />
-                  <span class="world-option-copy">
-                    <strong>Desert Wildlife</strong>
-                    <small>Camels, Scorpions, Snakes, Lizards, and Vultures. Turn this pack off to skip loading and simulating these creatures in this world.</small>
-                  </span>
-                </label>
                 <label class="world-option">
                   <input id="world-fishing-input" type="checkbox" checked />
                   <span class="world-option-copy">
@@ -2221,6 +2221,46 @@
                   <span class="world-option-copy">
                     <strong>Beds, Sleep, and Respawn</strong>
                     <small>Place beds, sleep through the night, and set a bed respawn point. Off disables bed placement, sleeping, and bed respawn; saved beds remain dormant and can still be broken for a bed item.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
+                <span class="world-category-title">Creatures &amp; Combat</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-creature-options">4 / 4 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-creature-options">
+                <label class="world-option">
+                  <input id="world-desert-wildlife-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Desert Wildlife</strong>
+                    <small>Camels, Scorpions, Snakes, Lizards, and Vultures. Off skips loading and simulating this creature pack.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-surface-wildlife-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Surface Wildlife</strong>
+                    <small>Chickens, Sheep, Rabbits, and Polar Bears. Off skips loading, spawning, and simulation; saved creatures are preserved while the pack is off.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-cavern-creatures-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Cavern Creatures</strong>
+                    <small>Cave Crawlers and Crystal Mites. Off skips loading, spawning, and simulation; saved creatures are preserved while the pack is off.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-combat-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Creature Combat and Armor</strong>
+                    <small>Off prevents player attacks and arrows from harming creatures and prevents creature attacks from damaging you. Armor stays wearable and keeps environmental set bonuses, but offers no combat or fall protection and does not wear from hits.</small>
                   </span>
                 </label>
               </div>
@@ -2274,13 +2314,13 @@
           <span class="key-badge">W A S D</span><span>Move</span>
           <span class="key-badge">Space</span><span>Jump · Ascend while flying</span>
           <span class="key-badge">Ctrl / Shift</span><span>Sprint / Crouch · Shift descends while flying or dismounts</span>
-          <span class="key-badge">Left Click</span><span>Mine or attack</span>
+          <span class="key-badge">Left Click</span><span>Mine or attack (when combat is enabled)</span>
           <span class="key-badge">Right Click</span><span>Use held items and workstations · Empty hand mounts Camels · Shift opens Camel storage</span>
           <span class="key-badge">E / Q</span><span>Inventory / Toss held item</span>
           <span class="key-badge">1–9 / Scroll</span><span>Select hotbar slot</span>
           <span class="key-badge">C / F</span><span>Creative mode / Fly mode</span>
           <span class="key-badge">T / Y</span><span>Advance time / Cycle weather (when enabled)</span>
-          <span class="key-badge">[ / ]</span><span>Reverse / advance time continuously</span>
+          <span class="key-badge">[ / ]</span><span>Reverse / advance time continuously (when day and night are enabled)</span>
           <span class="key-badge">M / F3</span><span>Mute audio / Debug HUD</span>
           <span class="key-badge">Esc</span><span>Pause or return</span>
         </div>
