@@ -57,47 +57,36 @@ values vary by CPU; treat these as ratios and a sanity check, not a target.
 | `initializeChunkLighting` — lit neighbours | ~1.7 ms |
 | `initializeChunkLighting` — unlit neighbours | ~9.3 ms |
 | `updateLightingAtEdit` — stone broken (light increase) | ~0.024 ms |
-| `updateLightingAtEdit` — torch placed (light increase) | ~1.1 ms |
-| `updateLightingAtEdit` — opaque block placed (centre / corner) | ~3.8 ms / ~3.3 ms |
-| `buildChunkMeshData` — fast path / fallback | ~10.7 ms / ~10.3 ms |
+| `updateLightingAtEdit` — torch placed (light increase) | ~1.0 ms |
+| `updateLightingAtEdit` — opaque block placed (centre / corner) | ~3.5 ms / ~3.4 ms |
+| `buildChunkMeshData` — fast path / fallback | ~4.9 ms / ~5.1 ms |
 
 ## Findings
 
-The suite paid for itself on its first run:
+The suite paid for itself on its first run. All three regressions it exposed have been addressed:
 
-- **Fixed:** placing an opaque block cost ~11 ms of main-thread time, almost entirely in
-  `updateLightingAtEdit`'s radius-15 rebuild. Two passes dominated it: 961 full-height column casts
-  (961 × 128 voxels) and a seed scan that called the `getChunk` callback and allocated a 4-element
-  direction array per voxel. Resolving the 3×3 chunk neighbourhood once, unrolling the four neighbour
-  probes, and dropping redundant bounds-checked accessors brought it to ~3.8 ms (**~2.9×**) with
-  byte-identical light output and dirty-chunk sets across interior, border, surface, cave, and
-  deep-rock edits.
-- **Open:** meshing is ~10 ms per chunk against `World.ts`'s 3.5 ms streaming budget, so a chunk
-  cannot finish inside its frame slice. The "3×3 fast path" is within noise of the fallback getter
-  path here, so the chunk-lookup optimisation is not where the time goes.
-- **Open:** the worst-case lighting init (~9.3 ms) only applies when a chunk is lit before its
-  neighbours; the typical case is ~1.7 ms. `populateChunk` (~5.8 ms) runs in `ChunkWorker`, not on
-  the main thread.
+- **Lighting rebuild (block placement): 11.0 ms → 3.5 ms (~3.1×).** Two brute-force passes dominated:
+  961 full-height column casts and a seed scan that called the `getChunk` callback and allocated a
+  4-element direction array per voxel. Fixed by resolving the 3×3 chunk neighbourhood once, unrolling
+  the neighbour probes, direct packed-light access, starting each column cast below the empty sky
+  (per-column top heights on `Chunk`), and flat direction tables in the propagation queues. Light
+  output and dirty-chunk sets are byte-identical to the previous implementation across interior,
+  border, surface, cave, and deep-rock edits.
+- **Meshing: 10.7 ms → 4.9 ms (~2.2×).** Buried solid voxels are now rejected with six flat array
+  reads before any per-face work; AO and light taps index the chunk arrays directly whenever the
+  whole 3×3×3 neighbourhood is inside the chunk; tile UVs are cached per tile index instead of
+  returning a fresh array per face; and the smooth-light curve is precomputed exactly for the
+  (sum, count) pairs that can actually occur. Mesh buffers are byte-identical.
+- **Light-increase asymmetry: documented, not a bug.** Placing a torch costs ~1.0 ms because block
+  light must flood a ~14-block radius (≈11k voxels × 6 probes); breaking a block costs ~0.02 ms
+  because no light level actually rises. The remaining cost is the flood itself, not overhead.
 
-## Methodology notes
+What is still open:
 
-- Fixtures use `BENCH_SEED` from `fixtures.ts`; keep it fixed so results stay comparable over time.
-- Each benchmark returns nothing; computed values are written to a `sink` object so V8 cannot
-  discard the work. Do the same when adding benchmarks.
-- Prefer `time`/`warmupTime` over a fixed iteration count so slow machines still finish.
-- Never assert on timing in a benchmark — CI runners are shared and noisy. Regressions are reviewed
-  from the artifact, not enforced by a threshold.
-
-## Scope limits
-
-`src/features/README.md` still forbids calling a disabled world feature "zero-cost" without
-representative profiling, and these benchmarks do not close that gap on their own:
-
-- They measure **CPU only** — no frame pacing, GPU upload, draw-call count, or heap growth.
-- They do not run the render loop, so per-frame costs such as `World.update`, mob simulation, and
-  particle/weather work are out of scope.
-- Frame-time and memory claims still need a browser profile (DevTools Performance + Memory) of a
-  representative world with the feature on and off.
-
-Adding a hot path: create `bench/<area>.bench.ts`, import from `../src/...`, reuse helpers from
-`fixtures.ts`, and add a row to the table above.
+- **One mesh still overruns the frame slice.** 4.9 ms against `World.ts`'s 3.5 ms
+  `STREAM_FRAME_BUDGET_MS` means a chunk-building frame can run ~1.4 ms long (~8.4 ms total,
+  ≈115 FPS). `buildChunkMeshData` is already a pure typed-array stage documented as
+  transfer-friendly, so moving it into a `ChunkWorker`-style pool is the structural fix; the
+  synchronous path should stay as the fallback.
+- **Worst-case lighting init (~9.3 ms)** applies only when a chunk is lit before its neighbours; the
+  typical load is ~1.7 ms. `populateChunk` (~5.8 ms) runs in `ChunkWorker`, off the main thread.

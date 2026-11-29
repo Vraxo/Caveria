@@ -11,6 +11,11 @@ const DIRS: ReadonlyArray<readonly [number, number, number]> = [
   [0, 0, -1],
 ];
 
+// Flat direction components for the propagation loops, which probe all six faces per voxel.
+const DIR_X = new Int8Array([1, -1, 0, 0, 0, 0]);
+const DIR_Y = new Int8Array([0, 0, 1, -1, 0, 0]);
+const DIR_Z = new Int8Array([0, 0, 0, 0, 1, -1]);
+
 // Flat LUTs avoid repeated object-property lookups inside tight voxel lighting loops.
 const BLOCK_OPACITY = new Uint8Array(256);
 const BLOCK_EMISSION = new Uint8Array(256);
@@ -277,7 +282,10 @@ function addLightingAtEdit(
 
   let skyTail = 0;
   let directSky = 15;
-  for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+  const editColumn = editLz * CHUNK_SIZE + editLx;
+  const editColumnTop = chunk.columnTop[editColumn];
+  const editStartY = Math.min(CHUNK_HEIGHT - 1, editColumnTop);
+  for (let y = editStartY; y >= 0; y--) {
     const opacity = BLOCK_OPACITY[chunk.data[(y * CHUNK_SIZE + editLz) * CHUNK_SIZE + editLx]];
     if (opacity >= 15) directSky = 0;
     else if (opacity > 0) directSky = Math.max(0, directSky - opacity);
@@ -401,8 +409,12 @@ export function updateLightingAtEdit(
       if (!c) continue;
       const lx = worldToLocal(x);
       const colBase = lz * CHUNK_SIZE + lx;
+      // Everything above the column's topmost non-air voxel is open sky, so the cast only has to
+      // start there (or at the top of the edit window, whichever is higher).
+      const columnTop = c.columnTop[colBase];
+      const startY = Math.min(CHUNK_HEIGHT - 1, columnTop > maxY ? columnTop : maxY);
       let currentSky = 15;
-      for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+      for (let y = startY; y >= 0; y--) {
         const idx = y * LAYER_SIZE + colBase;
         const opacity = BLOCK_OPACITY[c.data[idx]];
         if (opacity >= 15) currentSky = 0;
@@ -637,10 +649,9 @@ function propagateSkyQueue(
     if (cur <= 1) continue;
 
     for (let d = 0; d < 6; d++) {
-      const dir = DIRS[d];
-      const nx = x + dir[0];
-      const ny = y + dir[1];
-      const nz = z + dir[2];
+      const nx = x + DIR_X[d];
+      const ny = y + DIR_Y[d];
+      const nz = z + DIR_Z[d];
       if (ny < 0 || ny >= CHUNK_HEIGHT) continue;
 
       const ncx = nx >> 4;
@@ -705,10 +716,9 @@ function propagateBlockQueue(
     if (cur <= 1) continue;
 
     for (let d = 0; d < 6; d++) {
-      const dir = DIRS[d];
-      const nx = x + dir[0];
-      const ny = y + dir[1];
-      const nz = z + dir[2];
+      const nx = x + DIR_X[d];
+      const ny = y + DIR_Y[d];
+      const nz = z + DIR_Z[d];
       if (ny < 0 || ny >= CHUNK_HEIGHT) continue;
 
       const ncx = nx >> 4;
