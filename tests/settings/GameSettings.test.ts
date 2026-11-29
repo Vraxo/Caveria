@@ -4,6 +4,8 @@ import {
   DEFAULT_TEXTURE_PACK,
   MAX_CHUNK_RENDER_DISTANCE,
   MIN_CHUNK_RENDER_DISTANCE,
+  MOBILE_DEFAULT_CHUNK_RENDER_DISTANCE,
+  isTouchDevice,
   readSettings,
   updateSettings,
 } from '../../src/settings/GameSettings';
@@ -14,6 +16,7 @@ describe('GameSettings', () => {
   });
 
   function stubLocalStorage(): Map<string, string> {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 });
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
@@ -27,6 +30,20 @@ describe('GameSettings', () => {
     expect(readSettings().chunkRenderDistance).toBe(DEFAULT_CHUNK_RENDER_DISTANCE);
     expect(readSettings().texturePack).toBe(DEFAULT_TEXTURE_PACK);
     expect(DEFAULT_CHUNK_RENDER_DISTANCE).toBeGreaterThan(5); // doubled from the old 5
+  });
+
+  it('uses a lower first-run render distance on touch devices but honors saved choices', () => {
+    const store = stubLocalStorage();
+    vi.stubGlobal('navigator', { maxTouchPoints: 5 });
+
+    expect(isTouchDevice()).toBe(true);
+    expect(readSettings().chunkRenderDistance).toBe(MOBILE_DEFAULT_CHUNK_RENDER_DISTANCE);
+
+    store.set(
+      'caveria-settings-v1',
+      JSON.stringify({ chunkRenderDistance: 12, texturePack: DEFAULT_TEXTURE_PACK })
+    );
+    expect(readSettings().chunkRenderDistance).toBe(12);
   });
 
   it('persists updated settings and reads them back', () => {
@@ -59,6 +76,7 @@ describe('GameSettings', () => {
   });
 
   it('keeps defaults when storage is unavailable', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 });
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('denied');
