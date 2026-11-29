@@ -1,5 +1,5 @@
 import { TileIndex } from '../../content/TileIndex';
-import { loadTileCanvases } from './TextureLoad';
+import { loadTileCanvases, type TileLoadProgress } from './TextureLoad';
 
 /** Root relative URL containing texture pack folders and `packs.json`. */
 export const TEXTURE_PACKS_BASE_URL = 'texture-packs/';
@@ -115,11 +115,12 @@ export function resolveTexturePack(
 
 /** Loads the override tile canvases for a texture pack folder. */
 export async function loadTexturePackTiles(
-  pack: TexturePackDescriptor
+  pack: TexturePackDescriptor,
+  onProgress?: TileLoadProgress
 ): Promise<Map<TileIndex, HTMLCanvasElement>> {
   if (Array.isArray(pack.tiles)) {
     if (pack.tiles.length === 0) return new Map();
-    return loadTileCanvases(packFolderUrl(pack.id), pack.tiles as TileIndex[]);
+    return loadTileCanvases(packFolderUrl(pack.id), pack.tiles as TileIndex[], onProgress);
   }
-  return loadTileCanvases(packFolderUrl(pack.id));
+  return loadTileCanvases(packFolderUrl(pack.id), undefined, onProgress);
 }

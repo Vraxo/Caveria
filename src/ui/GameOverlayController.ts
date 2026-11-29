@@ -343,8 +343,13 @@ export class GameOverlayController {
       this.worldWeatherEl.checked = true;
       this.worldFishingEl.checked = true;
       this.worldFarmingEl.checked = true;
+      this.worldBedsEl.checked = true;
+      this.worldHungerEl.checked = true;
+      this.worldAirSurvivalEl.checked = true;
+      this.worldFallDamageEl.checked = true;
       for (const [, input] of this.surfaceBiomeInputs) input.checked = true;
       for (const [, input] of this.cavernBiomeInputs) input.checked = true;
+      this.updateWorldOptionCounts();
       this.showMenu('create-world');
       this.worldNameEl.focus();
       this.worldNameEl.select();
@@ -432,6 +437,27 @@ export class GameOverlayController {
     window.addEventListener('resize', syncViewportSize);
     window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 80));
     window.visualViewport?.addEventListener('resize', syncViewportSize);
+
+    for (const checkbox of document.querySelectorAll<HTMLInputElement>(
+      '#create-world-menu input[type="checkbox"]'
+    )) {
+      checkbox.addEventListener('change', () => this.updateWorldOptionCounts());
+    }
+    this.updateWorldOptionCounts();
+  }
+
+  private updateWorldOptionCounts(): void {
+    for (const counter of document.querySelectorAll<HTMLElement>('[data-option-count]')) {
+      const targetId = counter.dataset.optionCount;
+      const container = targetId ? document.getElementById(targetId) : null;
+      if (!container) continue;
+      const checkboxes = Array.from(
+        container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+      );
+      const enabled = checkboxes.filter((checkbox) => checkbox.checked).length;
+      counter.textContent = `${enabled}/${checkboxes.length} on`;
+      counter.setAttribute('aria-label', `${enabled} of ${checkboxes.length} enabled`);
+    }
   }
 
   private handleMenuKey(event: KeyboardEvent): void {
@@ -696,7 +722,7 @@ export class GameOverlayController {
     this.overlayEl.classList.add(titleMode ? 'mode-title' : 'mode-pause');
     if (menu === 'create-world') this.overlayEl.classList.add('mode-create-world');
     document.body.classList.add('menu-open');
-    document.body.classList.toggle('title-menu', titleMode);
+    document.body.classList.toggle('title-menu', titleMode && menu !== 'create-world');
   }
 
   private hideMenus(): void {

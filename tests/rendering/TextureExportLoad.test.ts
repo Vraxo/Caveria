@@ -55,4 +55,17 @@ describe('generated tile files', () => {
     const tiles = await loadTileCanvases();
     expect(tiles.size).toBe(0);
   });
+
+  it('reports each tile as complete even when its image is missing', async () => {
+    vi.stubGlobal('Image', undefined);
+    const progress: Array<[number, number]> = [];
+    const tiles = await loadTileCanvases(
+      'texture-packs/test/',
+      [TileIndex.GrassTop, TileIndex.Stone],
+      (completed, total) => progress.push([completed, total])
+    );
+
+    expect(tiles.size).toBe(0);
+    expect(progress).toEqual([[1, 2], [2, 2]]);
+  });
 });
