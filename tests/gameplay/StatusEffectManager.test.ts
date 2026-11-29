@@ -20,7 +20,7 @@ function makeElement() {
   };
 }
 
-function installDocumentMock(): void {
+function installDocumentMock(): Map<string, ReturnType<typeof makeElement>> {
   const elements = new Map<string, ReturnType<typeof makeElement>>();
   vi.stubGlobal('document', {
     getElementById: (id: string) => {
@@ -33,6 +33,7 @@ function installDocumentMock(): void {
     },
     createElement: () => makeElement(),
   });
+  return elements;
 }
 
 afterEach(() => {
@@ -151,5 +152,30 @@ describe('StatusEffectManager hydration feature', () => {
 
     expect(manager.removeEffect('poisoned')).toBe(true);
     expect(manager.snapshots()).toEqual(snapshots.slice(1));
+  });
+
+  it('does not rebuild the hidden status HUD during disabled updates', () => {
+    const elements = installDocumentMock();
+    const vitals = {
+      setExhaustionMultiplier: vi.fn(),
+      setUnderwaterAirDrainMultiplier: vi.fn(),
+    } as unknown as PlayerVitals;
+    const manager = new StatusEffectManager(
+      {} as World,
+      {} as Player,
+      vitals,
+      null,
+      {} as AudioManager,
+      [],
+      true,
+      false
+    );
+    const hud = elements.get('status-effects')!;
+
+    manager.update(0.016, true);
+    manager.update(0.016, true);
+
+    expect(hud.replaceChildren).toHaveBeenCalledOnce();
+    expect(hud.classList.toggle).toHaveBeenCalledOnce();
   });
 });

@@ -115,6 +115,8 @@ export class DroppedItemManager {
     playerFeetPos: THREE.Vector3,
     inventory: Inventory
   ): void {
+    if (this.entities.length === 0) return;
+
     const targetCenter = new THREE.Vector3(
       playerFeetPos.x,
       playerFeetPos.y + 0.9,

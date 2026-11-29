@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { ItemId, createStack } from '../../src/items/Item';
+import type { Inventory } from '../../src/items/Inventory';
 import { DroppedItemManager } from '../../src/rendering/DroppedItems';
 import type { TextureAtlas } from '../../src/rendering/TextureAtlas';
+import type { World } from '../../src/world/World';
 
 describe('optional loot drops', () => {
   it('blocks loot sources but preserves player, activity, recovery, and container drops', () => {
@@ -35,5 +37,24 @@ describe('optional loot drops', () => {
 
     expect(manager.spawnDrop(0, 0, 0, createStack(ItemId.Dirt))).toBe(true);
     expect(scene.children).toHaveLength(1);
+  });
+
+  it('skips empty-list update work before reading the player position', () => {
+    const manager = new DroppedItemManager(
+      new THREE.Scene(),
+      { texture: new THREE.Texture() } as unknown as TextureAtlas
+    );
+    const unusedPosition = Object.defineProperties({}, {
+      x: { get: () => { throw new Error('empty manager should not read position'); } },
+      y: { get: () => { throw new Error('empty manager should not read position'); } },
+      z: { get: () => { throw new Error('empty manager should not read position'); } },
+    }) as THREE.Vector3;
+
+    expect(() => manager.update(
+      0.016,
+      {} as World,
+      unusedPosition,
+      {} as Inventory
+    )).not.toThrow();
   });
 });
