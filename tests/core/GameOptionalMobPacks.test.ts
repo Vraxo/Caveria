@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockId } from '../../src/content/BlockId';
+import { ItemId } from '../../src/items/Item';
 import { Game } from '../../src/core/Game';
 import {
   DEFAULT_WORLD_FEATURE_PROFILE,
@@ -15,6 +16,7 @@ const featureMocks = vi.hoisted(() => ({
   waterSurvivalConstructions: vi.fn(),
   fishingConstructions: vi.fn(),
   farmingConstructions: vi.fn(),
+  bedConstructions: vi.fn(),
   weatherConstructions: vi.fn(),
   weatherRestores: vi.fn(),
   behaviors: [{ species: 'camel' }, { species: 'vulture' }],
@@ -50,6 +52,23 @@ vi.mock('../../src/gameplay/FarmingManager', () => ({
     public constructor(...args: unknown[]) {
       featureMocks.farmingConstructions(...args);
     }
+  },
+}));
+
+vi.mock('../../src/gameplay/BedManager', () => ({
+  BedManager: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.bedConstructions(...args);
+    }
+
+    public update(): void {}
+    public snapshots(): unknown[] { return []; }
+    public respawnSnapshot(): null { return null; }
+    public place(): boolean { return false; }
+    public use(): void {}
+    public breakAt(): void {}
+    public getRespawnBedLocation(): null { return null; }
+    public getRespawnPoint(): null { return null; }
   },
 }));
 
@@ -103,6 +122,11 @@ function createUninitializedGame(profile: WorldFeatureProfile) {
     savedFarmSnapshots: [{
       x: 1, y: 2, z: 3, crop: 'berries', stage: 2, growthRemaining: 10, drySeconds: 4,
     }],
+    savedBedSnapshots: [{
+      footX: 4, footY: 9, footZ: 2, headX: 5, headY: 9, headZ: 2,
+    }],
+    savedRespawnBed: [4, 9, 2],
+    beds: null,
     savedTemperature: 37,
     savedWeather: { phase: 'rain', intensity: 0.5, timeRemaining: 20 },
     mobs,
@@ -194,6 +218,11 @@ describe('Game optional feature initialization', () => {
     expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
     expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
     expect(featureMocks.farmingConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.bedConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.bedConstructions.mock.calls[0][6]).toEqual([{
+      footX: 4, footY: 9, footZ: 2, headX: 5, headY: 9, headZ: 2,
+    }]);
+    expect(featureMocks.bedConstructions.mock.calls[0][7]).toEqual([4, 9, 2]);
     expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
     expect(featureMocks.weatherRestores).toHaveBeenCalledWith({
       phase: 'rain', intensity: 0.5, timeRemaining: 20,
@@ -245,6 +274,24 @@ describe('Game optional feature initialization', () => {
     expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
   });
 
+  it('skips bed construction when beds are disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'beds',
+      false
+    );
+    const { game } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.bedConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.waterSurvivalConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.weatherConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
+    expect(featureMocks.farmingConstructions).toHaveBeenCalledOnce();
+  });
+
   it('retains saved farm plots without registering growth updates when farming is disabled', () => {
     const profile = setMechanicEnabled(
       DEFAULT_WORLD_FEATURE_PROFILE,
@@ -277,6 +324,93 @@ describe('Game optional feature initialization', () => {
     expect(farmParticipant?.updates).toBeUndefined();
     expect(farmParticipant?.snapshot?.()).toEqual({ farms: savedFarmSnapshots });
     expect(participants.some(({ id }) => id === 'farms')).toBe(false);
+  });
+
+  it('retains saved beds and respawn data without updates when beds are disabled', () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'beds',
+      false
+    );
+    const { game } = createUninitializedGame(profile);
+    const participants: Array<{
+      id: string;
+      updates?: unknown;
+      snapshot?: () => unknown;
+    }> = [];
+    const features = {
+      register(participant: typeof participants[number]) {
+        participants.push(participant);
+        return this;
+      },
+    };
+    Object.assign(game, { features });
+
+    registerFeatureParticipants(game);
+
+    const bedParticipant = participants.find(({ id }) => id === 'beds-disabled-state');
+    expect(bedParticipant?.updates).toBeUndefined();
+    expect(bedParticipant?.snapshot?.()).toEqual({
+      beds: [{ footX: 4, footY: 9, footZ: 2, headX: 5, headY: 9, headZ: 2 }],
+      respawnBed: [4, 9, 2],
+    });
+    expect(participants.some(({ id }) => id === 'beds')).toBe(false);
+  });
+
+  it('uses world spawn instead of dormant bed respawn when beds are disabled', () => {
+    const worldSpawn = { x: 3, y: 64, z: -2 };
+    const world = {
+      findSpawnPoint: vi.fn(() => worldSpawn),
+      generateInitialArea: vi.fn(),
+    };
+    const game = Object.assign(Object.create(Game.prototype) as Record<string, unknown>, {
+      beds: null,
+      savedRespawnBed: [4, 9, 2],
+      world,
+    });
+    const findRespawnPoint = Object.getOwnPropertyDescriptor(
+      Game.prototype,
+      'findRespawnPoint'
+    )!.value as (this: object) => unknown;
+
+    expect(findRespawnPoint.call(game)).toBe(worldSpawn);
+    expect(world.findSpawnPoint).toHaveBeenCalledOnce();
+    expect(world.generateInitialArea).toHaveBeenCalledWith(3, -2, 2);
+  });
+
+  it('clears disabled bed pairs, drops one bed, and forgets their respawn state', () => {
+    const blocks = new Map<string, BlockId>([
+      ['4,9,2', BlockId.BedFoot],
+      ['5,9,2', BlockId.BedHead],
+    ]);
+    const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+    const bed = { footX: 4, footY: 9, footZ: 2, headX: 5, headY: 9, headZ: 2 };
+    const savedBedSnapshots = [{ ...bed }];
+    const world = {
+      getBlock: (x: number, y: number, z: number) => blocks.get(key(x, y, z)) ?? BlockId.Air,
+      setBlock: (x: number, y: number, z: number, block: BlockId) => {
+        blocks.set(key(x, y, z), block);
+      },
+    };
+    const spawnDrop = vi.fn();
+    const game = Object.assign(Object.create(Game.prototype) as Record<string, unknown>, {
+      world,
+      drops: { spawnDrop },
+      savedBedSnapshots,
+      savedRespawnBed: [4, 9, 2],
+    });
+    const breakBed = Object.getOwnPropertyDescriptor(
+      Game.prototype,
+      'breakDisabledBed'
+    )!.value as (this: object, x: number, y: number, z: number, drop: boolean) => void;
+
+    breakBed.call(game, 5, 9, 2, true);
+
+    expect(blocks.get('4,9,2')).toBe(BlockId.Air);
+    expect(blocks.get('5,9,2')).toBe(BlockId.Air);
+    expect(savedBedSnapshots).toEqual([]);
+    expect((game as { savedRespawnBed: unknown }).savedRespawnBed).toBeNull();
+    expect(spawnDrop).toHaveBeenCalledWith(4.5, 9.5, 2.5, { id: ItemId.Bed, count: 1 });
   });
 
   it('clears crop blocks above farmland when farming is disabled', () => {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BlockId } from '../../src/content/BlockId';
 import { StatusEffectManager } from '../../src/gameplay/StatusEffectManager';
 import type { AudioManager } from '../../src/audio/AudioManager';
 import type { Player } from '../../src/player/Player';
@@ -66,6 +67,31 @@ describe('StatusEffectManager hydration feature', () => {
     expect(manager.snapshots()).toEqual([{ id: 'water-breathing', remaining: 59.9 }]);
     expect(vitals.setExhaustionMultiplier).toHaveBeenCalledWith(1);
     expect(vitals.setUnderwaterAirDrainMultiplier).toHaveBeenCalledWith(0.2);
+  });
+
+  it('treats hunger as full for well-fed recovery when hunger mechanics are disabled', () => {
+    installDocumentMock();
+    const vitals = {
+      hunger: 0,
+      hungerMechanicsEnabled: false,
+      setExhaustionMultiplier: vi.fn(),
+      setUnderwaterAirDrainMultiplier: vi.fn(),
+      heal: vi.fn(() => true),
+      addExhaustion: vi.fn(),
+    } as unknown as PlayerVitals;
+    const manager = new StatusEffectManager(
+      { getBlock: () => BlockId.Air } as unknown as World,
+      { position: { x: 0, y: 0, z: 0 } } as unknown as Player,
+      vitals,
+      null,
+      {} as AudioManager,
+      [{ id: 'well-fed', remaining: 10 }]
+    );
+
+    manager.update(5, false);
+
+    expect(vitals.heal).toHaveBeenCalledWith(1);
+    expect(vitals.addExhaustion).toHaveBeenCalledWith(0.65);
   });
 
   it('keeps hydration enabled by default for existing callers and saves', () => {

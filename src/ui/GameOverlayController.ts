@@ -117,6 +117,18 @@ export class GameOverlayController {
   private readonly worldFarmingEl = document.getElementById(
     'world-farming-input'
   ) as HTMLInputElement;
+  private readonly worldBedsEl = document.getElementById(
+    'world-beds-input'
+  ) as HTMLInputElement;
+  private readonly worldHungerEl = document.getElementById(
+    'world-hunger-input'
+  ) as HTMLInputElement;
+  private readonly worldAirSurvivalEl = document.getElementById(
+    'world-air-survival-input'
+  ) as HTMLInputElement;
+  private readonly worldFallDamageEl = document.getElementById(
+    'world-fall-damage-input'
+  ) as HTMLInputElement;
   private readonly surfaceBiomeInputs: ReadonlyArray<readonly [SurfaceBiome, HTMLInputElement]> = [
     ['Desert Dunes', document.getElementById('world-biome-desert-input') as HTMLInputElement],
     ['Snowy Taiga', document.getElementById('world-biome-snowy-taiga-input') as HTMLInputElement],
@@ -495,7 +507,19 @@ export class GameOverlayController {
       const farming = isMechanicEnabled(world.featureProfile, 'farming')
         ? 'Farming on'
         : 'Farming off';
-      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} · ${biomeCount}/${biomeTotal} biome types · ${wildlife} · ${temperature} · ${waterSurvival} · ${weather} · ${fishing} · ${farming} · ${world.editCount} edits`;
+      const beds = isMechanicEnabled(world.featureProfile, 'beds')
+        ? 'Beds on'
+        : 'Beds off';
+      const hunger = isMechanicEnabled(world.featureProfile, 'hunger')
+        ? 'Hunger on'
+        : 'Hunger off';
+      const airSurvival = isMechanicEnabled(world.featureProfile, 'air-survival')
+        ? 'Air survival on'
+        : 'Air survival off';
+      const fallDamage = isMechanicEnabled(world.featureProfile, 'fall-damage')
+        ? 'Fall damage on'
+        : 'Fall damage off';
+      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} · ${biomeCount}/${biomeTotal} biome types · ${wildlife} · ${temperature} · ${waterSurvival} · ${weather} · ${fishing} · ${farming} · ${beds} · ${hunger} · ${airSurvival} · ${fallDamage} · ${world.editCount} edits`;
       details.append(name, document.createElement('br'), meta);
       entry.append(icon, details);
       entry.addEventListener('click', () => {
@@ -562,10 +586,30 @@ export class GameOverlayController {
       'fishing',
       this.worldFishingEl.checked
     );
-    let featureProfile = setMechanicEnabled(
+    const withFarming = setMechanicEnabled(
       withFishing,
       'farming',
       this.worldFarmingEl.checked
+    );
+    const withBeds = setMechanicEnabled(
+      withFarming,
+      'beds',
+      this.worldBedsEl.checked
+    );
+    const withHunger = setMechanicEnabled(
+      withBeds,
+      'hunger',
+      this.worldHungerEl.checked
+    );
+    const withAirSurvival = setMechanicEnabled(
+      withHunger,
+      'air-survival',
+      this.worldAirSurvivalEl.checked
+    );
+    let featureProfile = setMechanicEnabled(
+      withAirSurvival,
+      'fall-damage',
+      this.worldFallDamageEl.checked
     );
     for (const [biomeId, input] of this.surfaceBiomeInputs) {
       featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);

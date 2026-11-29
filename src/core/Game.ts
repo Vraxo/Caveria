@@ -6,7 +6,7 @@ import type {
   CamelRidingController,
 } from '../DesertWildlife/CamelRidingController';
 import { ArrowProjectileManager } from '../gameplay/ArrowProjectileManager';
-import { BedManager } from '../gameplay/BedManager';
+import type { BedManager, BedSnapshot } from '../gameplay/BedManager';
 import { BlockInteractionController } from '../gameplay/BlockInteractionController';
 import { ChestManager } from '../gameplay/ChestManager';
 import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRegistry';
@@ -105,7 +105,7 @@ export class Game {
   private readonly mobs: MobManager;
   private readonly arrows: ArrowProjectileManager;
   private fishing: FishingManager | null = null;
-  private readonly beds: BedManager;
+  private beds: BedManager | null = null;
   private readonly chests: ChestManager;
   private farms: FarmingManager | null = null;
   private readonly furnaces: FurnaceManager;
@@ -133,6 +133,8 @@ export class Game {
   private readonly featureProfile: WorldFeatureProfile;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
+  private readonly savedBedSnapshots: BedSnapshot[];
+  private savedRespawnBed: [number, number, number] | null;
   private readonly savedTemperature: number | undefined;
   private readonly savedWeather: WeatherSnapshot | undefined;
   private optionalFeaturesInitialized = false;
@@ -197,6 +199,8 @@ export class Game {
     this.featureProfile = savedGame?.featureProfile ?? requestedFeatureProfile;
     this.savedMobSnapshots = savedGame?.mobs ?? [];
     this.savedFarmSnapshots = savedGame?.farms ?? [];
+    this.savedBedSnapshots = (savedGame?.beds ?? []).map((bed) => ({ ...bed }));
+    this.savedRespawnBed = savedGame?.respawnBed ? [...savedGame.respawnBed] : null;
     this.savedTemperature = savedGame?.temperature;
     this.savedWeather = savedGame?.weather;
 
@@ -271,7 +275,10 @@ export class Game {
         this.persistence.save(false);
         this.overlay.setDeathScreenActive(false);
         this.overlay.returnToTitle();
-      }
+      },
+      isMechanicEnabled(this.featureProfile, 'hunger'),
+      isMechanicEnabled(this.featureProfile, 'air-survival'),
+      isMechanicEnabled(this.featureProfile, 'fall-damage')
     );
     this.vitals.restore(
       savedGame?.player.health,
@@ -359,18 +366,6 @@ export class Game {
       this.drops,
       this.audio
     );
-    this.beds = new BedManager(
-      this.world,
-      this.player,
-      this.dayNight,
-      this.weather,
-      (position, radius) => this.mobs.hasWithin(position, radius, 'blocks-sleep'),
-      this.audio,
-      savedGame?.beds,
-      savedGame?.respawnBed,
-      (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
-      () => this.temperature?.recoverAfterSleep()
-    );
     this.heldItemView = new HeldItemView(this.camera, this.atlas);
 
     this.inventory = new Inventory();
@@ -391,10 +386,13 @@ export class Game {
       onOpenWorkbench: () => this.openInventoryScreen(3),
       onOpenFurnace: (x, y, z) => this.openFurnaceScreen(x, y, z),
       onOpenChest: (x, y, z) => this.openChestScreen(x, y, z),
-      onUseBed: (x, y, z) => this.beds.use(x, y, z),
+      onUseBed: (x, y, z) => this.beds?.use(x, y, z),
       onFurnaceBroken: (x, y, z) => this.furnaces.breakAt(x, y, z),
       onChestBroken: (x, y, z) => this.breakChestAt(x, y, z),
-      onBedBroken: (x, y, z, drop) => this.beds.breakAt(x, y, z, drop),
+      onBedBroken: (x, y, z, drop) => {
+        if (this.beds) this.beds.breakAt(x, y, z, drop);
+        else this.breakDisabledBed(x, y, z, drop);
+      },
       onFarmBroken: (x, y, z, drop) =>
         this.farms?.breakAt(x, y, z, drop) ?? this.clearDisabledFarmCrop(x, y, z),
       onDisturbedShroom: () => {
@@ -429,7 +427,7 @@ export class Game {
       blockBreakRegistry: blockBehaviors.break,
       blockSupportRegistry: blockBehaviors.support,
       onWaterTarget: (hit) => this.waterSurvival?.updateTarget(hit),
-      onPlaceBed: (x, y, z) => this.beds.place(x, y, z),
+      onPlaceBed: (x, y, z) => this.beds?.place(x, y, z) ?? false,
       getMiningSpeedMultiplier: () => this.statusEffects.miningMultiplier,
     });
     this.inventoryModal = new InventoryModal(
@@ -546,6 +544,9 @@ export class Game {
     const farmingModulePromise = isMechanicEnabled(this.featureProfile, 'farming')
       ? import('../gameplay/FarmingManager')
       : Promise.resolve(null);
+    const bedsModulePromise = isMechanicEnabled(this.featureProfile, 'beds')
+      ? import('../gameplay/BedManager')
+      : Promise.resolve(null);
     const mobPackPromise = initializeMobPackIfEnabled(
       this.featureProfile,
       'desert-wildlife',
@@ -578,12 +579,14 @@ export class Game {
       weatherModule,
       fishingModule,
       farmingModule,
+      bedsModule,
     ] = await Promise.all([
       temperatureModulePromise,
       waterSurvivalModulePromise,
       weatherModulePromise,
       fishingModulePromise,
       farmingModulePromise,
+      bedsModulePromise,
       mobPackPromise,
     ]);
 
@@ -641,6 +644,21 @@ export class Game {
       );
     }
 
+    if (bedsModule) {
+      this.beds = new bedsModule.BedManager(
+        this.world,
+        this.player,
+        this.dayNight,
+        this.weather,
+        (position, radius) => this.mobs.hasWithin(position, radius, 'blocks-sleep'),
+        this.audio,
+        this.savedBedSnapshots.map((bed) => ({ ...bed })),
+        this.savedRespawnBed ? [...this.savedRespawnBed] : null,
+        (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
+        () => this.temperature?.recoverAfterSleep()
+      );
+    }
+
     this.mobs.restore([...this.savedMobSnapshots]);
     this.optionalFeaturesInitialized = true;
   }
@@ -693,15 +711,28 @@ export class Game {
       .register({
         id: 'campfire-effects',
         updates: { 'frame-start': (dt) => this.campfireEffects.update(dt) },
-      })
-      .register({
+      });
+
+    if (isMechanicEnabled(this.featureProfile, 'beds')) {
+      this.features.register({
         id: 'beds',
-        updates: { 'frame-start': (dt) => this.beds.update(dt) },
+        updates: { 'frame-start': (dt) => this.beds?.update(dt) },
+        snapshot: () => this.beds
+          ? { beds: this.beds.snapshots(), respawnBed: this.beds.respawnSnapshot() }
+          : {
+              beds: this.savedBedSnapshots.map((bed) => ({ ...bed })),
+              respawnBed: this.savedRespawnBed ? [...this.savedRespawnBed] : null,
+            },
+      });
+    } else {
+      this.features.register({
+        id: 'beds-disabled-state',
         snapshot: () => ({
-          beds: this.beds.snapshots(),
-          respawnBed: this.beds.respawnSnapshot(),
+          beds: this.savedBedSnapshots.map((bed) => ({ ...bed })),
+          respawnBed: this.savedRespawnBed ? [...this.savedRespawnBed] : null,
         }),
       });
+    }
 
     if (isMechanicEnabled(this.featureProfile, 'farming')) {
       this.features.register({
@@ -912,6 +943,59 @@ export class Game {
     return false;
   }
 
+  /** Keep beds editable and their saved state accurate without loading sleep/respawn logic. */
+  private breakDisabledBed(x: number, y: number, z: number, drop: boolean): void {
+    const block = this.world.getBlock(x, y, z);
+    if (block !== BlockId.BedFoot && block !== BlockId.BedHead) return;
+    const bedIndex = this.savedBedSnapshots.findIndex((bed) =>
+      (bed.footX === x && bed.footY === y && bed.footZ === z)
+      || (bed.headX === x && bed.headY === y && bed.headZ === z)
+    );
+    let bed = bedIndex >= 0 ? this.savedBedSnapshots[bedIndex] : null;
+
+    if (!bed) {
+      const expectedPartner = block === BlockId.BedFoot ? BlockId.BedHead : BlockId.BedFoot;
+      const offset = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) =>
+        this.world.getBlock(x + dx, y, z + dz) === expectedPartner
+      );
+      if (!offset) return;
+      const [dx, dz] = offset;
+      bed = block === BlockId.BedFoot
+        ? { footX: x, footY: y, footZ: z, headX: x + dx, headY: y, headZ: z + dz }
+        : { footX: x + dx, footY: y, footZ: z + dz, headX: x, headY: y, headZ: z };
+    }
+
+    if (this.world.getBlock(bed.footX, bed.footY, bed.footZ) === BlockId.BedFoot) {
+      this.world.setBlock(bed.footX, bed.footY, bed.footZ, BlockId.Air);
+    }
+    if (this.world.getBlock(bed.headX, bed.headY, bed.headZ) === BlockId.BedHead) {
+      this.world.setBlock(bed.headX, bed.headY, bed.headZ, BlockId.Air);
+    }
+    for (let index = this.savedBedSnapshots.length - 1; index >= 0; index--) {
+      const savedBed = this.savedBedSnapshots[index];
+      if (
+        (savedBed.footX === bed.footX && savedBed.footY === bed.footY && savedBed.footZ === bed.footZ)
+        || (savedBed.headX === bed.headX && savedBed.headY === bed.headY && savedBed.headZ === bed.headZ)
+      ) {
+        this.savedBedSnapshots.splice(index, 1);
+      }
+    }
+    if (this.savedRespawnBed
+      && this.savedRespawnBed[0] === bed.footX
+      && this.savedRespawnBed[1] === bed.footY
+      && this.savedRespawnBed[2] === bed.footZ) {
+      this.savedRespawnBed = null;
+    }
+    if (drop) {
+      this.drops.spawnDrop(
+        bed.footX + 0.5,
+        bed.footY + 0.5,
+        bed.footZ + 0.5,
+        createStack(ItemId.Bed)
+      );
+    }
+  }
+
   private loop(now: number): void {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
@@ -1105,9 +1189,9 @@ export class Game {
   }
 
   private findRespawnPoint(): THREE.Vector3 {
-    const bedLocation = this.beds.getRespawnBedLocation();
+    const bedLocation = this.beds?.getRespawnBedLocation() ?? null;
     if (bedLocation) this.world.generateInitialArea(bedLocation.x, bedLocation.z, 2);
-    const bedRespawn = this.beds.getRespawnPoint();
+    const bedRespawn = this.beds?.getRespawnPoint() ?? null;
     if (bedRespawn) return bedRespawn;
     const worldSpawn = this.world.findSpawnPoint();
     this.world.generateInitialArea(worldSpawn.x, worldSpawn.z, 2);

@@ -46,7 +46,7 @@ describe('world feature profile persistence', () => {
     expect(profile?.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(profile?.enabledMobPacks).toEqual([]);
     expect(profile?.enabledMechanics)
-      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming']);
+      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(profile?.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(profile?.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
   });
@@ -66,7 +66,7 @@ describe('world feature profile persistence', () => {
     expect(profile?.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(profile?.enabledMobPacks).toEqual(['desert-wildlife']);
     expect(profile?.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming']);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(profile?.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(profile?.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
   });
@@ -86,7 +86,7 @@ describe('world feature profile persistence', () => {
     expect(profile?.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(profile?.enabledMobPacks).toEqual([]);
     expect(profile?.enabledMechanics)
-      .toEqual(['water-survival', 'weather', 'fishing', 'farming']);
+      .toEqual(['water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(profile?.enabledSurfaceBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledSurfaceBiomes);
     expect(profile?.enabledCavernBiomes).toEqual(DEFAULT_WORLD_FEATURE_PROFILE.enabledCavernBiomes);
   });
@@ -109,7 +109,7 @@ describe('world feature profile persistence', () => {
     expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(save?.featureProfile.enabledMobPacks).toEqual([]);
     expect(save?.featureProfile.enabledMechanics)
-      .toEqual(['temperature', 'weather', 'fishing', 'farming']);
+      .toEqual(['temperature', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Alpine Peaks', 'Meadows']);
     expect(save?.featureProfile.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
@@ -133,7 +133,7 @@ describe('world feature profile persistence', () => {
     const save = new WorldPersistence('profile-v5').load();
     expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(save?.featureProfile.enabledMechanics)
-      .toEqual(['temperature', 'water-survival', 'fishing', 'farming']);
+      .toEqual(['temperature', 'water-survival', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Meadows']);
     expect(save?.featureProfile.enabledCavernBiomes)
       .toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
@@ -159,13 +159,117 @@ describe('world feature profile persistence', () => {
     const save = new WorldPersistence('profile-v6').load();
     expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
     expect(save?.featureProfile.enabledMechanics)
-      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming']);
+      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
     expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
     expect(save?.featureProfile.enabledCavernBiomes)
       .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
     expect(save?.farms).toEqual([
       { x: 1, y: 2, z: 3, crop: 'berries', stage: 2, growthRemaining: 10, drySeconds: 4 },
     ]);
+  });
+
+  it('migrates v7 saves with beds enabled and preserves saved bed and respawn snapshots', () => {
+    const bed = { footX: -2, footY: 10, footZ: 5, headX: -1, headY: 10, headZ: 5 };
+    localStorage.setItem('caveria:world:v1:profile-v7', JSON.stringify({
+      version: SAVE_VERSION,
+      seed: 'profile-v7',
+      featureProfile: {
+        version: 7,
+        enabledMobPacks: [],
+        enabledMechanics: ['temperature', 'water-survival', 'weather', 'fishing', 'farming'],
+        enabledSurfaceBiomes: ['Oak Forest'],
+        enabledCavernBiomes: ['Crystal Geode Hall'],
+      },
+      beds: [bed],
+      respawnBed: [bed.footX, bed.footY, bed.footZ],
+    }));
+
+    const save = new WorldPersistence('profile-v7').load();
+    expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
+    expect(save?.featureProfile.enabledMechanics)
+      .toEqual(['temperature', 'water-survival', 'weather', 'fishing', 'farming', 'beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Oak Forest', 'Meadows']);
+    expect(save?.featureProfile.enabledCavernBiomes)
+      .toEqual(['Crystal Geode Hall', 'Dripstone Depths']);
+    expect(save?.beds).toEqual([bed]);
+    expect(save?.respawnBed).toEqual([bed.footX, bed.footY, bed.footZ]);
+  });
+
+  it('migrates v8 saves with hunger on while retaining bed choices and snapshots', () => {
+    const bed = { footX: 6, footY: 11, footZ: -3, headX: 6, headY: 11, headZ: -2 };
+    localStorage.setItem('caveria:world:v1:profile-v8', JSON.stringify({
+      version: SAVE_VERSION,
+      seed: 'profile-v8',
+      featureProfile: {
+        version: 8,
+        enabledMobPacks: [],
+        enabledMechanics: ['temperature'],
+        enabledSurfaceBiomes: ['Desert Dunes'],
+        enabledCavernBiomes: ['Dripstone Depths'],
+      },
+      beds: [bed],
+      respawnBed: [bed.footX, bed.footY, bed.footZ],
+    }));
+
+    const save = new WorldPersistence('profile-v8').load();
+    expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
+    expect(save?.featureProfile.enabledMechanics).toEqual(['temperature', 'hunger', 'air-survival', 'fall-damage']);
+    expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Desert Dunes', 'Meadows']);
+    expect(save?.featureProfile.enabledCavernBiomes).toEqual(['Dripstone Depths']);
+    expect(save?.beds).toEqual([bed]);
+    expect(save?.respawnBed).toEqual([bed.footX, bed.footY, bed.footZ]);
+  });
+
+  it('migrates v9 saves with air survival on while retaining hunger and bed snapshots', () => {
+    const bed = { footX: 2, footY: 9, footZ: -4, headX: 3, headY: 9, headZ: -4 };
+    localStorage.setItem('caveria:world:v1:profile-v9', JSON.stringify({
+      version: SAVE_VERSION,
+      seed: 'profile-v9',
+      featureProfile: {
+        version: 9,
+        enabledMobPacks: [],
+        enabledMechanics: ['beds', 'hunger'],
+        enabledSurfaceBiomes: ['Snowy Taiga'],
+        enabledCavernBiomes: ['Lush Bioluminescent Cavern'],
+      },
+      beds: [bed],
+      respawnBed: [bed.footX, bed.footY, bed.footZ],
+    }));
+
+    const save = new WorldPersistence('profile-v9').load();
+    expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
+    expect(save?.featureProfile.enabledMechanics).toEqual(['beds', 'hunger', 'air-survival', 'fall-damage']);
+    expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Snowy Taiga', 'Meadows']);
+    expect(save?.featureProfile.enabledCavernBiomes)
+      .toEqual(['Lush Bioluminescent Cavern', 'Dripstone Depths']);
+    expect(save?.beds).toEqual([bed]);
+    expect(save?.respawnBed).toEqual([bed.footX, bed.footY, bed.footZ]);
+  });
+
+  it('migrates v10 saves with fall damage on while retaining air and bed choices', () => {
+    const bed = { footX: -5, footY: 12, footZ: 7, headX: -4, headY: 12, headZ: 7 };
+    localStorage.setItem('caveria:world:v1:profile-v10', JSON.stringify({
+      version: SAVE_VERSION,
+      seed: 'profile-v10',
+      featureProfile: {
+        version: 10,
+        enabledMobPacks: [],
+        enabledMechanics: ['beds', 'air-survival'],
+        enabledSurfaceBiomes: ['Alpine Peaks'],
+        enabledCavernBiomes: ['Dripstone Depths'],
+      },
+      beds: [bed],
+      respawnBed: [bed.footX, bed.footY, bed.footZ],
+    }));
+
+    const save = new WorldPersistence('profile-v10').load();
+    expect(save?.featureProfile.version).toBe(WORLD_FEATURE_PROFILE_VERSION);
+    expect(save?.featureProfile.enabledMechanics)
+      .toEqual(['beds', 'air-survival', 'fall-damage']);
+    expect(save?.featureProfile.enabledSurfaceBiomes).toEqual(['Alpine Peaks', 'Meadows']);
+    expect(save?.featureProfile.enabledCavernBiomes).toEqual(['Dripstone Depths']);
+    expect(save?.beds).toEqual([bed]);
+    expect(save?.respawnBed).toEqual([bed.footX, bed.footY, bed.footZ]);
   });
 
   it('restores a saved profile and lists it with the world summary', () => {
