@@ -19,6 +19,7 @@ export class InventoryModal {
   private readonly titleEl: HTMLElement;
   private readonly craftGridEl: HTMLElement;
   private readonly craftOutputEl: HTMLElement;
+  private readonly craftAreaEl: HTMLElement;
   private readonly armorGridEl: HTMLElement;
   private readonly armorBonusEl: HTMLElement;
   private readonly backpackGridEl: HTMLElement;
@@ -38,7 +39,8 @@ export class InventoryModal {
     private readonly armor: ArmorManager,
     onDropOverflow: (stack: ItemStack) => void,
     onRequestClose: () => void,
-    private readonly fishingEnabled = true
+    private readonly fishingEnabled = true,
+    private readonly craftingEnabled = true
   ) {
     this.inventory = inventory;
     this.atlas = atlas;
@@ -49,6 +51,8 @@ export class InventoryModal {
     this.titleEl = document.getElementById('craft-section-title')!;
     this.craftGridEl = document.getElementById('craft-grid')!;
     this.craftOutputEl = document.getElementById('craft-output-slot')!;
+    this.craftAreaEl = this.craftGridEl.parentElement!;
+    this.craftAreaEl.classList.toggle('crafting-disabled', !this.craftingEnabled);
     this.armorGridEl = document.getElementById('armor-equipment-grid')!;
     this.armorBonusEl = document.getElementById('armor-bonus-label')!;
     this.backpackGridEl = document.getElementById('inv-backpack-grid')!;
@@ -67,15 +71,18 @@ export class InventoryModal {
     this.isOpen = true;
     this.craftSlots = new Array(gridSize * gridSize).fill(null);
     this.modalEl.classList.remove('hidden');
-    this.titleEl.textContent =
-      gridSize === 3 ? 'Crafting Table (3×3)' : 'Hand Crafting (2×2)';
-    this.recipeHintEl.textContent = !this.fishingEnabled
-      ? gridSize === 3
-        ? 'Fishing is disabled in this world · Fishing Rod recipes remain available · Crystal Fish Tonic and cooked fish still work'
-        : 'Fishing is disabled in this world · Existing fish and rods remain items'
-      : gridSize === 3
-        ? 'Fishing Rod: Sticks + Woven Fiber · Crystal Fish + Clean Water → Water-Breathing Tonic · Cook fish in a Furnace or Campfire'
-        : 'Fishing: Right-Click open water to cast, then reel when BITE appears · Fresh water has better catches · Large pools only';
+    this.titleEl.textContent = !this.craftingEnabled
+      ? 'Inventory'
+      : gridSize === 3 ? 'Crafting Table (3×3)' : 'Hand Crafting (2×2)';
+    this.recipeHintEl.textContent = !this.craftingEnabled
+      ? 'Crafting and smelting are disabled in this world · Existing items and saved furnace contents remain preserved'
+      : !this.fishingEnabled
+        ? gridSize === 3
+          ? 'Fishing is disabled in this world · Fishing Rod recipes remain available · Crystal Fish Tonic and cooked fish still work'
+          : 'Fishing is disabled in this world · Existing fish and rods remain items'
+        : gridSize === 3
+          ? 'Fishing Rod: Sticks + Woven Fiber · Crystal Fish + Clean Water → Water-Breathing Tonic · Cook fish in a Furnace or Campfire'
+          : 'Fishing: Right-Click open water to cast, then reel when BITE appears · Fresh water has better catches · Large pools only';
 
     this.renderAll();
   }
@@ -324,6 +331,7 @@ export class InventoryModal {
     section: 'craft' | 'backpack' | 'hotbar',
     invIndex?: number
   ): void {
+    if (section === 'craft' && !this.craftingEnabled) return;
     const target = getTarget();
 
     // Shift-click quick-transfer between hotbar <-> backpack or craft -> inventory
@@ -405,6 +413,7 @@ export class InventoryModal {
   }
 
   private handleCraftOutputClick(shiftAll: boolean): void {
+    if (!this.craftingEnabled) return;
     const craftOnce = (): boolean => {
       const output = matchCraftingGrid(this.craftSlots, this.gridSize);
       if (!output) return false;

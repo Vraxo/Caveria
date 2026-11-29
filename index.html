@@ -632,6 +632,7 @@
         padding: 14px;
         margin-bottom: 10px;
       }
+      .craft-area.crafting-disabled { display: none; }
 
       #craft-grid {
         display: grid;
@@ -2124,10 +2125,10 @@
           <summary class="world-section-summary">
             <span class="world-section-copy">
               <strong>Gameplay Systems</strong>
-              <small>Toggle survival rules, world behavior, creatures, and activities.</small>
+              <small>Toggle survival rules, activities, crafting and storage, creatures, and mode access.</small>
             </span>
             <span class="world-section-actions">
-              <span class="world-settings-count" data-option-count="world-gameplay-options">14 / 14 on</span>
+              <span class="world-settings-count" data-option-count="world-gameplay-options">17 / 17 on</span>
               <span class="world-disclosure-mark" aria-hidden="true"></span>
             </span>
           </summary>
@@ -2228,6 +2229,32 @@
 
             <details class="world-option-category">
               <summary class="world-option-category-summary">
+                <span class="world-category-title">Crafting &amp; Storage</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-crafting-storage-options">2 / 2 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-crafting-storage-options">
+                <label class="world-option">
+                  <input id="world-crafting-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Crafting &amp; Furnaces</strong>
+                    <small>Hand and workbench crafting, Furnace smelting, and Campfire cooking. Off disables recipes and processing while preserving existing items and freezing saved furnace contents and progress.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-chest-storage-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Chest Storage</strong>
+                    <small>Open and use placed chests. Off gates chest access and keeps saved contents dormant; camel storage remains available.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
                 <span class="world-category-title">Creatures &amp; Combat</span>
                 <span class="world-section-actions">
                   <span class="world-settings-count" data-option-count="world-creature-options">4 / 4 on</span>
@@ -2261,6 +2288,25 @@
                   <span class="world-option-copy">
                     <strong>Creature Combat and Armor</strong>
                     <small>Off prevents player attacks and arrows from harming creatures and prevents creature attacks from damaging you. Armor stays wearable and keeps environmental set bonuses, but offers no combat or fall protection and does not wear from hits.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
+                <span class="world-category-title">Modes &amp; Access</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-mode-options">1 / 1 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-mode-options">
+                <label class="world-option">
+                  <input id="world-creative-mode-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Creative Mode Access</strong>
+                    <small>Allow players to switch to Creative mode with C. Off prevents that switch and restores saved Creative players to Survival while keeping their items.</small>
                   </span>
                 </label>
               </div>

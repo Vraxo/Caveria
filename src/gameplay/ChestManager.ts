@@ -18,7 +18,8 @@ export class ChestManager {
   constructor(
     private readonly world: World,
     snapshots: ChestStateSnapshot[] | undefined,
-    private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void
+    private readonly dropItem: (x: number, y: number, z: number, stack: ItemStack) => void,
+    private readonly enabled = true
   ) {
     for (const snapshot of snapshots ?? []) {
       const state = this.cloneState(snapshot);
@@ -27,6 +28,7 @@ export class ChestManager {
   }
 
   public getOrCreate(x: number, y: number, z: number): ChestStateSnapshot | null {
+    if (!this.enabled) return null;
     const coords = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) };
     if (this.world.getBlock(coords.x, coords.y, coords.z) !== BlockId.Chest) return null;
     const key = this.key(coords.x, coords.y, coords.z);
@@ -39,6 +41,8 @@ export class ChestManager {
   }
 
   public breakAt(x: number, y: number, z: number): void {
+    // Leave saved contents dormant while storage is disabled for this world.
+    if (!this.enabled) return;
     const key = this.key(x, y, z);
     const state = this.states.get(key);
     if (!state) return;

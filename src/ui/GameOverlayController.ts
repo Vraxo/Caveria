@@ -145,6 +145,15 @@ export class GameOverlayController {
   private readonly worldBedsEl = document.getElementById(
     'world-beds-input'
   ) as HTMLInputElement;
+  private readonly worldCraftingEl = document.getElementById(
+    'world-crafting-input'
+  ) as HTMLInputElement;
+  private readonly worldChestStorageEl = document.getElementById(
+    'world-chest-storage-input'
+  ) as HTMLInputElement;
+  private readonly worldCreativeModeEl = document.getElementById(
+    'world-creative-mode-input'
+  ) as HTMLInputElement;
   private readonly worldHungerEl = document.getElementById(
     'world-hunger-input'
   ) as HTMLInputElement;
@@ -598,7 +607,16 @@ export class GameOverlayController {
       const fallDamage = isMechanicEnabled(world.featureProfile, 'fall-damage')
         ? 'Fall damage on'
         : 'Fall damage off';
-      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} · ${biomeCount}/${biomeTotal} biome types · ${wildlife} · ${temperature} · ${waterSurvival} · ${weather} · ${fishing} · ${farming} · ${beds} · ${hunger} · ${airSurvival} · ${fallDamage} · ${world.editCount} edits`;
+      const crafting = isMechanicEnabled(world.featureProfile, 'crafting')
+        ? 'Crafting on'
+        : 'Crafting off';
+      const chestStorage = isMechanicEnabled(world.featureProfile, 'chest-storage')
+        ? 'Chest storage on'
+        : 'Chest storage off';
+      const creativeMode = isMechanicEnabled(world.featureProfile, 'creative-mode')
+        ? 'Creative access on'
+        : 'Creative access off';
+      meta.textContent = `${date} · Seed: ${world.seed} · ${biomeSize} · ${biomeCount}/${biomeTotal} biome types · ${wildlife} · ${temperature} · ${waterSurvival} · ${weather} · ${fishing} · ${farming} · ${beds} · ${hunger} · ${airSurvival} · ${fallDamage} · ${crafting} · ${chestStorage} · ${creativeMode} · ${world.editCount} edits`;
       details.append(name, document.createElement('br'), meta);
       entry.append(icon, details);
       entry.addEventListener('click', () => {
@@ -702,6 +720,9 @@ export class GameOverlayController {
     );
     featureProfile = setMechanicEnabled(featureProfile, 'day-night', this.worldDayNightEl.checked);
     featureProfile = setMechanicEnabled(featureProfile, 'combat', this.worldCombatEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'crafting', this.worldCraftingEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'chest-storage', this.worldChestStorageEl.checked);
+    featureProfile = setMechanicEnabled(featureProfile, 'creative-mode', this.worldCreativeModeEl.checked);
     for (const [biomeId, input] of this.surfaceBiomeInputs) {
       featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);
     }
