@@ -6,6 +6,9 @@ import { buildChunkGrid } from './fixtures';
 
 const unlitGrid = buildChunkGrid({ lit: false });
 const litGrid = buildChunkGrid({ lit: true });
+// A freshly generated chunk arrives unlit while its neighbours are already lit; that is the
+// common load case, and it needs far fewer propagation seeds than the all-dark worst case.
+const warmGrid = buildChunkGrid({ lit: true });
 const markDirty = (): void => {};
 
 const sink: { value: number } = { value: 0 };
@@ -35,7 +38,16 @@ const torch = { lx: 8, y: torchY, lz: 8 };
 
 describe('lighting', () => {
   bench(
-    'initializeChunkLighting — full chunk (skylight + propagation)',
+    'initializeChunkLighting — chunk beside lit neighbours (typical load)',
+    () => {
+      warmGrid.center.light.fill(0);
+      initializeChunkLighting(warmGrid.center, warmGrid.getChunk, markDirty);
+    },
+    { time: 1500, warmupTime: 300 }
+  );
+
+  bench(
+    'initializeChunkLighting — chunk with unlit neighbours (worst case)',
     () => {
       unlitGrid.resetLight();
       initializeChunkLighting(unlitGrid.center, unlitGrid.getChunk, markDirty);
@@ -78,7 +90,7 @@ describe('lighting', () => {
   );
 
   bench(
-    'updateLightingAtEdit — opaque block placed (radius-15 rebuild path)',
+    'updateLightingAtEdit — opaque block placed (radius-15 rebuild)',
     () => {
       litGrid.restore();
       litGrid.center.set(torch.lx, torch.y, torch.lz, BlockId.Stone);
@@ -90,6 +102,16 @@ describe('lighting', () => {
         BlockId.Stone,
         litGrid.getChunk
       ).size;
+    },
+    { time: 1500, warmupTime: 300 }
+  );
+
+  bench(
+    'updateLightingAtEdit — opaque block placed on a chunk corner',
+    () => {
+      litGrid.restore();
+      litGrid.center.set(0, torch.y, 0, BlockId.Stone);
+      sink.value = updateLightingAtEdit(0, torch.y, 0, BlockId.Air, BlockId.Stone, litGrid.getChunk).size;
     },
     { time: 1500, warmupTime: 300 }
   );

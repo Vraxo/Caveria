@@ -34,9 +34,10 @@ npx vitest bench --run --compare bench-results/bench.json
 | --- | --- | --- |
 | `worldgen.bench.ts` | `TerrainGen.populateChunk` | Full 16×128×16 chunk: height/biome noise, caves, ores, shores, decoration |
 | `worldgen.bench.ts` | `getSurfaceHeight` / `getSurfaceBiomeDefinition` | 256-column noise sampling (the per-column work inside `populateChunk`) |
-| `lighting.bench.ts` | `initializeChunkLighting` | Cold skylight cast + propagation for one chunk with four loaded neighbors |
+| `lighting.bench.ts` | `initializeChunkLighting` — lit neighbours | Typical chunk load: an unlit chunk beside already-lit neighbours |
+| `lighting.bench.ts` | `initializeChunkLighting` — unlit neighbours | Worst case: every neighbour starts dark, so propagation has far more seeds |
 | `lighting.bench.ts` | `updateLightingAtEdit` (stone broken, torch placed) | Incremental light-increase path triggered by player edits |
-| `lighting.bench.ts` | `updateLightingAtEdit` (opaque block placed) | Bounded radius-15 rebuild used when an edit occludes light |
+| `lighting.bench.ts` | `updateLightingAtEdit` (opaque block placed, centre and chunk corner) | Bounded radius-15 rebuild used when an edit occludes light |
 | `meshing.bench.ts` | `buildChunkMeshData` (3×3 fast path, fallback getter path) | Opaque + water buffer generation, including AO/light sampling |
 
 Each suite builds its fixtures in `beforeAll`-style module scope (`fixtures.ts`), so fixture
@@ -52,12 +53,31 @@ values vary by CPU; treat these as ratios and a sanity check, not a target.
 
 | Benchmark | mean |
 | --- | --- |
-| `populateChunk` | ~5.6 ms |
-| `initializeChunkLighting` | ~9.4 ms |
-| `updateLightingAtEdit` — stone broken (light increase) | ~0.023 ms |
-| `updateLightingAtEdit` — torch placed (light increase) | ~1.06 ms |
-| `updateLightingAtEdit` — opaque block placed (radius-15 rebuild) | ~11.1 ms |
-| `buildChunkMeshData` — fast path / fallback | ~9.9 ms / ~9.9 ms |
+| `populateChunk` | ~5.8 ms |
+| `initializeChunkLighting` — lit neighbours | ~1.7 ms |
+| `initializeChunkLighting` — unlit neighbours | ~9.3 ms |
+| `updateLightingAtEdit` — stone broken (light increase) | ~0.024 ms |
+| `updateLightingAtEdit` — torch placed (light increase) | ~1.1 ms |
+| `updateLightingAtEdit` — opaque block placed (centre / corner) | ~3.8 ms / ~3.3 ms |
+| `buildChunkMeshData` — fast path / fallback | ~10.7 ms / ~10.3 ms |
+
+## Findings
+
+The suite paid for itself on its first run:
+
+- **Fixed:** placing an opaque block cost ~11 ms of main-thread time, almost entirely in
+  `updateLightingAtEdit`'s radius-15 rebuild. Two passes dominated it: 961 full-height column casts
+  (961 × 128 voxels) and a seed scan that called the `getChunk` callback and allocated a 4-element
+  direction array per voxel. Resolving the 3×3 chunk neighbourhood once, unrolling the four neighbour
+  probes, and dropping redundant bounds-checked accessors brought it to ~3.8 ms (**~2.9×**) with
+  byte-identical light output and dirty-chunk sets across interior, border, surface, cave, and
+  deep-rock edits.
+- **Open:** meshing is ~10 ms per chunk against `World.ts`'s 3.5 ms streaming budget, so a chunk
+  cannot finish inside its frame slice. The "3×3 fast path" is within noise of the fallback getter
+  path here, so the chunk-lookup optimisation is not where the time goes.
+- **Open:** the worst-case lighting init (~9.3 ms) only applies when a chunk is lit before its
+  neighbours; the typical case is ~1.7 ms. `populateChunk` (~5.8 ms) runs in `ChunkWorker`, not on
+  the main thread.
 
 ## Methodology notes
 
