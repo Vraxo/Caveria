@@ -3,6 +3,7 @@ export const BLOCK_USE = {
   furnace: 'furnace',
   bed: 'bed',
   chest: 'chest',
+  enchanting: 'enchanting',
 } as const;
 
 export const BLOCK_BREAK = {

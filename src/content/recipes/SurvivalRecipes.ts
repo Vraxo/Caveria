@@ -45,6 +45,16 @@ export const SURVIVAL_RECIPES: ReadonlyArray<CraftingRecipe> = [
     outputCount: 1,
   },
   {
+    // Enchanting Table: amethyst set between planks, stick core beneath.
+    name: 'Enchanting Table',
+    pattern: [
+      [P, A, P],
+      [P, S, P],
+    ],
+    outputId: ItemId.EnchantingTable,
+    outputCount: 1,
+  },
+  {
     name: 'Woven Fiber',
     pattern: [
       [V, V],

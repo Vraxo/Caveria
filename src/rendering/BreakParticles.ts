@@ -29,6 +29,7 @@ export class BreakParticles {
     [BlockId.Torch]: 0xffb347,
     [BlockId.GlowCrystal]: 0x7ef2ff,
     [BlockId.CraftingTable]: 0x9c7240,
+    [BlockId.EnchantingTable]: 0x8b6bb8,
     [BlockId.Sandstone]: 0xdac994,
     [BlockId.Cactus]: 0x3b8a2e,
     [BlockId.SnowGrass]: 0xf2f8ff,

@@ -51,4 +51,6 @@ export enum TileIndex {
   ShroomGrowing = 48,
   Campfire = 49,
   LitCampfire = 50,
+  EnchantingTableTop = 51,
+  EnchantingTableSide = 52,
 }
