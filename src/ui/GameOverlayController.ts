@@ -18,6 +18,7 @@ import {
   setMechanicEnabled,
   setMobPackEnabled,
   setSurfaceBiomeEnabled,
+  type MechanicId,
   type WorldFeatureProfile,
 } from '../features/WorldFeatureProfile';
 import {
@@ -39,6 +40,7 @@ import {
   getWorldPresetDescription,
   type WorldCreationPreset,
 } from './WorldCreationPresets';
+import { WORLD_MECHANIC_CONTROLS } from './WorldMechanicControls';
 
 type RootMenu = 'title' | 'pause';
 type MenuView = RootMenu | 'worlds' | 'create-world' | 'options' | 'controls';
@@ -123,55 +125,12 @@ export class GameOverlayController {
   private readonly worldCavernCreaturesEl = document.getElementById(
     'world-cavern-creatures-input'
   ) as HTMLInputElement;
-  private readonly worldDayNightEl = document.getElementById(
-    'world-day-night-input'
-  ) as HTMLInputElement;
-  private readonly worldCombatEl = document.getElementById('world-combat-input') as HTMLInputElement;
-  private readonly worldTemperatureEl = document.getElementById(
-    'world-temperature-input'
-  ) as HTMLInputElement;
-  private readonly worldWaterSurvivalEl = document.getElementById(
-    'world-water-survival-input'
-  ) as HTMLInputElement;
-  private readonly worldWeatherEl = document.getElementById(
-    'world-weather-input'
-  ) as HTMLInputElement;
-  private readonly worldFishingEl = document.getElementById(
-    'world-fishing-input'
-  ) as HTMLInputElement;
-  private readonly worldFarmingEl = document.getElementById(
-    'world-farming-input'
-  ) as HTMLInputElement;
-  private readonly worldBedsEl = document.getElementById(
-    'world-beds-input'
-  ) as HTMLInputElement;
-  private readonly worldCraftingEl = document.getElementById(
-    'world-crafting-input'
-  ) as HTMLInputElement;
-  private readonly worldChestStorageEl = document.getElementById(
-    'world-chest-storage-input'
-  ) as HTMLInputElement;
-  private readonly worldCreativeModeEl = document.getElementById(
-    'world-creative-mode-input'
-  ) as HTMLInputElement;
-  private readonly worldHungerEl = document.getElementById(
-    'world-hunger-input'
-  ) as HTMLInputElement;
-  private readonly worldAirSurvivalEl = document.getElementById(
-    'world-air-survival-input'
-  ) as HTMLInputElement;
-  private readonly worldFallDamageEl = document.getElementById(
-    'world-fall-damage-input'
-  ) as HTMLInputElement;
-  private readonly worldStatusEffectsEl = document.getElementById(
-    'world-status-effects-input'
-  ) as HTMLInputElement;
-  private readonly worldLootDropsEl = document.getElementById(
-    'world-loot-drops-input'
-  ) as HTMLInputElement;
-  private readonly worldAmbienceEl = document.getElementById(
-    'world-ambience-input'
-  ) as HTMLInputElement;
+  private readonly worldMechanicInputs: ReadonlyMap<MechanicId, HTMLInputElement> = new Map(
+    WORLD_MECHANIC_CONTROLS.map((control) => [
+      control.id,
+      document.getElementById(control.elementId) as HTMLInputElement,
+    ])
+  );
   private readonly surfaceBiomeInputs: ReadonlyArray<readonly [SurfaceBiome, HTMLInputElement]> = [
     ['Desert Dunes', document.getElementById('world-biome-desert-input') as HTMLInputElement],
     ['Snowy Taiga', document.getElementById('world-biome-snowy-taiga-input') as HTMLInputElement],
@@ -682,59 +641,10 @@ export class GameOverlayController {
       'cavern-creatures',
       this.worldCavernCreaturesEl.checked
     );
-    const withTemperature = setMechanicEnabled(
-      withCavernCreatures,
-      'temperature',
-      this.worldTemperatureEl.checked
-    );
-    const withWaterSurvival = setMechanicEnabled(
-      withTemperature,
-      'water-survival',
-      this.worldWaterSurvivalEl.checked
-    );
-    const withWeather = setMechanicEnabled(
-      withWaterSurvival,
-      'weather',
-      this.worldWeatherEl.checked
-    );
-    const withFishing = setMechanicEnabled(
-      withWeather,
-      'fishing',
-      this.worldFishingEl.checked
-    );
-    const withFarming = setMechanicEnabled(
-      withFishing,
-      'farming',
-      this.worldFarmingEl.checked
-    );
-    const withBeds = setMechanicEnabled(
-      withFarming,
-      'beds',
-      this.worldBedsEl.checked
-    );
-    const withHunger = setMechanicEnabled(
-      withBeds,
-      'hunger',
-      this.worldHungerEl.checked
-    );
-    const withAirSurvival = setMechanicEnabled(
-      withHunger,
-      'air-survival',
-      this.worldAirSurvivalEl.checked
-    );
-    let featureProfile = setMechanicEnabled(
-      withAirSurvival,
-      'fall-damage',
-      this.worldFallDamageEl.checked
-    );
-    featureProfile = setMechanicEnabled(featureProfile, 'day-night', this.worldDayNightEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'combat', this.worldCombatEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'crafting', this.worldCraftingEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'chest-storage', this.worldChestStorageEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'creative-mode', this.worldCreativeModeEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'status-effects', this.worldStatusEffectsEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'loot-drops', this.worldLootDropsEl.checked);
-    featureProfile = setMechanicEnabled(featureProfile, 'world-ambience', this.worldAmbienceEl.checked);
+    let featureProfile = withCavernCreatures;
+    for (const [mechanicId, input] of this.worldMechanicInputs) {
+      featureProfile = setMechanicEnabled(featureProfile, mechanicId, input.checked);
+    }
     for (const [biomeId, input] of this.surfaceBiomeInputs) {
       featureProfile = setSurfaceBiomeEnabled(featureProfile, biomeId, input.checked);
     }

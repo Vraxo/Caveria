@@ -1,13 +1,24 @@
+import type { MechanicId } from '../features/WorldFeatureProfile';
+import { worldMechanicInputId } from './WorldMechanicControls';
+
 export type WorldCreationPreset = 'standard' | 'relaxed' | 'custom';
 
-const RELAXED_DISABLED_OPTION_IDS = new Set([
-  'world-temperature-input',
-  'world-water-survival-input',
-  'world-hunger-input',
-  'world-air-survival-input',
-  'world-fall-damage-input',
-  'world-combat-input',
-]);
+/**
+ * Survival penalties the Relaxed preset turns off, expressed as mechanic ids so the checkbox-id
+ * convention stays in `WorldMechanicControls`.
+ */
+const RELAXED_DISABLED_MECHANICS = [
+  'temperature',
+  'water-survival',
+  'hunger',
+  'air-survival',
+  'fall-damage',
+  'combat',
+] as const satisfies readonly MechanicId[];
+
+const RELAXED_DISABLED_OPTION_IDS = new Set<string>(
+  RELAXED_DISABLED_MECHANICS.map(worldMechanicInputId)
+);
 
 /** Returns the checked state a preset assigns to one world-creation checkbox. */
 export function getPresetCheckboxValue(
