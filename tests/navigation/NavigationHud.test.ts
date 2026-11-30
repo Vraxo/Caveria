@@ -5,6 +5,7 @@ import {
   normalizeAngle,
   relativeBearing,
   sampleMinimapColumn,
+  structureIconPixel,
 } from '../../src/navigation/NavigationHud';
 import { BlockId } from '../../src/content/BlockId';
 
@@ -85,5 +86,25 @@ describe('minimap colors', () => {
 
     // Unloaded chunks read as Air everywhere → void color.
     expect(sampleMinimapColumn(0, 0, 60, () => BlockId.Air)).toEqual([40, 44, 52]);
+  });
+});
+
+describe('structure icon placement', () => {
+  it('places a site at the map center when the player stands on it', () => {
+    expect(structureIconPixel(100, 100, 100, 100)).toEqual({ x: 63, y: 63 });
+  });
+
+  it('keeps sites inside the map window visible', () => {
+    // +28 blocks lands at pixel 119, within the 5 px safety margin.
+    expect(structureIconPixel(128, 100, 100, 100)).not.toBeNull();
+    expect(structureIconPixel(72, 100, 100, 100)).not.toBeNull();
+  });
+
+  it('drops off-grid sites instead of clamping them to the edge', () => {
+    // Far outside the grid.
+    expect(structureIconPixel(300, 100, 100, 100)).toBeNull();
+    // The edge column itself: pixel 125 exceeds CANVAS_SIZE - 5.
+    expect(structureIconPixel(131, 100, 100, 100)).toBeNull();
+    expect(structureIconPixel(69, 100, 100, 100)).toBeNull();
   });
 });

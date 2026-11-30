@@ -74,6 +74,8 @@ function hash2D(x: number, z: number, salt: number): number {
 
 export class StructurePlacer {
   private readonly worldSalt: number;
+  /** Chunks stamped this session; sites reveal to the minimap only once theirs exist. */
+  private readonly stampedChunks = new Set<string>();
 
   constructor(
     seed: number,
@@ -87,6 +89,7 @@ export class StructurePlacer {
    * order: layouts depend only on the cell coordinates and surface-height noise.
    */
   public stampChunk(chunk: Chunk): void {
+    this.stampedChunks.add(`${chunk.cx},${chunk.cz}`);
     const baseX = chunk.cx * CHUNK_SIZE;
     const baseZ = chunk.cz * CHUNK_SIZE;
     const reach = RUIN_CELL_MARGIN;
@@ -136,6 +139,55 @@ export class StructurePlacer {
       y: layout.baseY + 1,
       z: layout.originZ + (layout.size >> 1),
     };
+  }
+
+  /**
+   * Revealed structure sites whose footprint overlaps at least one generated
+   * chunk, within `radius` blocks (Chebyshev) of `(x, z)`. Backs the minimap's
+   * structure icons: layouts derive from the seed alone, but icons stay hidden
+   * until the world has stamped the site, so the map never marks blocks that
+   * do not exist yet.
+   */
+  public revealedSitesNear(
+    x: number,
+    z: number,
+    radius: number
+  ): Array<{ x: number; z: number; kind: StructureKind }> {
+    const minCellX = Math.floor((x - radius) / STRUCTURE_CELL_SIZE);
+    const maxCellX = Math.floor((x + radius) / STRUCTURE_CELL_SIZE);
+    const minCellZ = Math.floor((z - radius) / STRUCTURE_CELL_SIZE);
+    const maxCellZ = Math.floor((z + radius) / STRUCTURE_CELL_SIZE);
+    const sites: Array<{ x: number; z: number; kind: StructureKind }> = [];
+    const push = (layout: StructureFootprint, kind: StructureKind): void => {
+      if (!this.footprintStamped(layout)) return;
+      const siteX = layout.originX + (layout.size >> 1);
+      const siteZ = layout.originZ + (layout.size >> 1);
+      if (Math.abs(siteX - x) > radius || Math.abs(siteZ - z) > radius) return;
+      sites.push({ x: siteX, z: siteZ, kind });
+    };
+    for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ++) {
+      for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
+        const ruin = this.ruinLayout(cellX, cellZ);
+        if (ruin) push(ruin, 'ruin');
+        const vault = this.vaultLayout(cellX, cellZ);
+        if (vault) push(vault, 'vault');
+      }
+    }
+    return sites;
+  }
+
+  /** True when any chunk overlapping the footprint has been generated. */
+  private footprintStamped(layout: StructureFootprint): boolean {
+    const minCx = Math.floor(layout.originX / CHUNK_SIZE);
+    const maxCx = Math.floor((layout.originX + layout.size - 1) / CHUNK_SIZE);
+    const minCz = Math.floor(layout.originZ / CHUNK_SIZE);
+    const maxCz = Math.floor((layout.originZ + layout.size - 1) / CHUNK_SIZE);
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        if (this.stampedChunks.has(`${cx},${cz}`)) return true;
+      }
+    }
+    return false;
   }
 
   /** Which structure owns the cache at `(x, y, z)`, or `null` when none does. */

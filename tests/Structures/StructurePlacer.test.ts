@@ -126,3 +126,69 @@ describe('StructurePlacer', () => {
     expect(chunk.get(chestX - cx * 16, chestY, chestZ - cz * 16)).not.toBe(BlockId.Chest);
   });
 });
+
+describe('revealedSitesNear (minimap structure icons)', () => {
+  /** Site center for whichever structure owns the found cache, in its cell. */
+  function foundSite(): {
+    placer: StructurePlacer;
+    cx: number;
+    cz: number;
+    kind: 'ruin' | 'vault';
+    site: { x: number; z: number };
+  } {
+    const { seed, cx, cz, chests } = seedWithStructureOnFlatGround();
+    const placer = new StructurePlacer(seed, () => FLAT_GROUND);
+    const [chestX, chestY] = chests[0];
+    const cellX = Math.floor(chestX / 256);
+    const cellZ = Math.floor(chests[0][2] / 256);
+    const kind = chestY > 40 ? ('ruin' as const) : ('vault' as const);
+    const site = kind === 'ruin'
+      ? placer.surfaceRuinSite(cellX, cellZ)
+      : placer.vaultSite(cellX, cellZ);
+    if (!site) throw new Error('layout vanished for a stamped cache');
+    return { placer, cx, cz, kind, site: { x: site.x, z: site.z } };
+  }
+
+  const hasSite = (
+    sites: ReadonlyArray<{ x: number; z: number; kind: string }>,
+    site: { x: number; z: number },
+    kind: string
+  ) => sites.some((entry) => entry.x === site.x && entry.z === site.z && entry.kind === kind);
+
+  it('keeps a seeded layout hidden until its own chunk is stamped', () => {
+    const { placer, cx, cz, kind, site } = foundSite();
+
+    // The layout derives from the seed alone, but nothing is revealed yet.
+    expect(placer.revealedSitesNear(site.x, site.z, 40)).toEqual([]);
+
+    // A distant chunk does not reveal the site.
+    placer.stampChunk(new Chunk(cx + 8, cz + 8));
+    expect(hasSite(placer.revealedSitesNear(site.x, site.z, 40), site, kind)).toBe(false);
+
+    // The chunk holding the cache overlaps the footprint -> revealed.
+    placer.stampChunk(new Chunk(cx, cz));
+    const sites = placer.revealedSitesNear(site.x, site.z, 40);
+    expect(hasSite(sites, site, kind)).toBe(true);
+  });
+
+  it('respects the query radius around the requested point', () => {
+    const { placer, cx, cz, kind, site } = foundSite();
+    placer.stampChunk(new Chunk(cx, cz));
+
+    expect(
+      hasSite(placer.revealedSitesNear(site.x + 41, site.z, 40), site, kind)
+    ).toBe(false);
+    expect(
+      hasSite(placer.revealedSitesNear(site.x + 40, site.z, 40), site, kind)
+    ).toBe(true);
+  });
+
+  it('returns sites with the same centers as the layout accessors', () => {
+    const { placer, cx, cz, kind, site } = foundSite();
+    placer.stampChunk(new Chunk(cx, cz));
+
+    const sites = placer.revealedSitesNear(site.x, site.z, 40);
+    const match = sites.find((entry) => entry.kind === kind && entry.x === site.x);
+    expect(match).toEqual({ x: site.x, z: site.z, kind });
+  });
+});
