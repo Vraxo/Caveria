@@ -11,6 +11,7 @@ import { BlockInteractionController } from '../gameplay/BlockInteractionControll
 import { ChestManager } from '../gameplay/ChestManager';
 import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRegistry';
 import { drainStacks } from '../gameplay/DeathLoot';
+import type { AdvancementTracker } from '../progression/AdvancementTracker';
 import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
 import type { FishingManager } from '../gameplay/FishingManager';
@@ -138,7 +139,11 @@ export class Game {
   private readonly creativeModeAccessEnabled: boolean;
   private readonly structuresEnabled: boolean;
   private readonly keepInventoryEnabled: boolean;
+  private readonly advancementsEnabled: boolean;
+  private advancementTracker: AdvancementTracker | null = null;
+  private advancementBiomeElapsed = 0;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
+  private readonly savedAdvancements: string[];
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
   private readonly savedBedSnapshots: BedSnapshot[];
   private savedRespawnBed: [number, number, number] | null;
@@ -237,11 +242,13 @@ export class Game {
     this.creativeModeAccessEnabled = isMechanicEnabled(this.featureProfile, 'creative-mode');
     this.structuresEnabled = isMechanicEnabled(this.featureProfile, 'structures');
     this.keepInventoryEnabled = isMechanicEnabled(this.featureProfile, 'keep-inventory');
+    this.advancementsEnabled = isMechanicEnabled(this.featureProfile, 'advancements');
     this.dayNight = new DayNightCycle(
       this.scene,
       isMechanicEnabled(this.featureProfile, 'day-night')
     );
     this.savedMobSnapshots = savedGame?.mobs ?? [];
+    this.savedAdvancements = [...(savedGame?.advancements ?? [])];
     this.savedFarmSnapshots = savedGame?.farms ?? [];
     this.savedBedSnapshots = (savedGame?.beds ?? []).map((bed) => ({ ...bed }));
     this.savedRespawnBed = savedGame?.respawnBed ? [...savedGame.respawnBed] : null;
@@ -357,6 +364,7 @@ export class Game {
       isMechanicEnabled(this.featureProfile, 'status-effects')
     );
     this.mobs = new MobManager([], combatEnabled);
+    this.mobs.onMobKilled = () => this.advancementTracker?.onMobDefeated();
     this.arrows = new ArrowProjectileManager(
       this.scene,
       this.world,
@@ -435,6 +443,7 @@ export class Game {
       onWaterTarget: (hit) => this.waterSurvival?.updateTarget(hit),
       onPlaceBed: (x, y, z) => this.beds?.place(x, y, z) ?? false,
       getMiningSpeedMultiplier: () => this.statusEffects.miningMultiplier,
+      onBlockBroken: (blockId) => this.advancementTracker?.onBlockBroken(blockId),
     });
     this.inventoryModal = new InventoryModal(
       this.inventory,
@@ -443,7 +452,8 @@ export class Game {
       (overflow) => this.interactions.tossStackFromPlayer(overflow),
       () => this.closeInventoryAndResume(),
       isMechanicEnabled(this.featureProfile, 'fishing'),
-      this.craftingEnabled
+      this.craftingEnabled,
+      (itemId) => this.advancementTracker?.onItemCrafted(itemId)
     );
     this.furnaceModal = new FurnaceModal(
       this.inventory,
@@ -514,6 +524,7 @@ export class Game {
         else this.persistence.suppressFurtherSaves();
         window.close();
       },
+      getAdvancementList: () => this.advancementTracker?.list() ?? [],
     });
     this.registerFeatureParticipants();
     this.touchControls = new TouchControls({
@@ -556,6 +567,12 @@ export class Game {
       : Promise.resolve(null);
     // Structures are stamped during generation, so the placer must be attached before the
     // first chunk is built in `initializeWorld`; workers load their own copy from this flag.
+    const progressionModulesPromise = this.advancementsEnabled
+      ? Promise.all([
+          import('../progression/Advancements'),
+          import('../progression/AdvancementTracker'),
+        ])
+      : Promise.resolve(null);
     const structuresModulePromise = this.structuresEnabled
       ? Promise.all([
           import('../Structures/StructurePlacer'),
@@ -646,6 +663,7 @@ export class Game {
       farmingModule,
       bedsModule,
       structuresModules,
+      progressionModules,
       desertWildlifeBehaviors,
       surfaceWildlifeBehaviors,
       cavernCreatureBehaviors,
@@ -657,6 +675,7 @@ export class Game {
       farmingModulePromise,
       bedsModulePromise,
       structuresModulePromise,
+      progressionModulesPromise,
       desertWildlifePackPromise,
       surfaceWildlifePackPromise,
       cavernCreaturesPackPromise,
@@ -749,6 +768,16 @@ export class Game {
         (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
         () => this.temperature?.recoverAfterSleep()
       );
+    }
+
+    if (progressionModules) {
+      const [catalogModule, trackerModule] = progressionModules;
+      const tracker = new trackerModule.AdvancementTracker(this.savedAdvancements);
+      tracker.onUnlock((id) => {
+        const definition = catalogModule.ADVANCEMENTS[id];
+        this.overlay.showAdvancementToast(definition.title, definition.description);
+      });
+      this.advancementTracker = tracker;
     }
 
     this.mobs.restore([...this.savedMobSnapshots]);
@@ -946,6 +975,21 @@ export class Game {
         id: 'campfire-effects',
         updates: { 'frame-start': (dt) => this.campfireEffects.update(dt) },
       });
+
+    if (this.advancementsEnabled) {
+      this.features.register({
+        id: 'advancements',
+        updates: { 'frame-start': (dt) => this.updateAdvancementBiomes(dt) },
+        snapshot: () => ({
+          advancements: this.advancementTracker?.unlockedIds() ?? [...this.savedAdvancements],
+        }),
+      });
+    } else {
+      this.features.register({
+        id: 'advancements-disabled-state',
+        snapshot: () => ({ advancements: [...this.savedAdvancements] }),
+      });
+    }
 
     if (isMechanicEnabled(this.featureProfile, 'beds')) {
       this.features.register({
@@ -1241,6 +1285,17 @@ export class Game {
         createStack(ItemId.Bed)
       );
     }
+  }
+
+  /** Probes the player's biome once per second and unlocks any visit advancement. */
+  private updateAdvancementBiomes(dt: number): void {
+    const tracker = this.advancementTracker;
+    if (!tracker) return;
+    this.advancementBiomeElapsed += dt;
+    if (this.advancementBiomeElapsed < 1) return;
+    this.advancementBiomeElapsed = 0;
+    const { x, y, z } = this.player.position;
+    tracker.visitBiome(this.world.terrainGen.getBiomeLabelAt(x, y, z));
   }
 
   /**

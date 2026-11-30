@@ -43,15 +43,17 @@ like `npm run bench`, with no CI thresholds; `AGENTS.md` and the feature cost no
 point at it. Possible follow-ups: GPU timer queries and an automated headless-Chromium
 runner.
 
-### P3 — Progression and stakes
+### P3 — Progression and stakes (shipped)
 
-- **Advancements/statistics**: a small, typed advancement catalog (mining, crafting,
-  biome visits, mob kills) with a toast + pause-screen list, persisted per world
-  alongside the feature profile. No existing subsystem covers goals or stats.
-- **Death stakes option**: an inventory consequence rule (`keepInventory` or
-  drop-on-death) as a per-world mechanic. Death currently resets position with no
-  inventory change; whichever default is chosen is a product decision, documented
-  like the opt-out compatibility policy in `src/features/README.md`.
+Both halves landed: the `keep-inventory` death-stakes mechanic (profile v16 — on by
+default to preserve existing behavior; off spills inventory and equipped armor at the
+death point, independent of the loot rule) and typed advancements (profile v17 — a
+14-entry catalog across mining, crafting, biome visits, and combat, with unlock
+toasts, a pause-screen list, and per-world persistence that retains earned IDs as
+dormant data while the mechanic is off), both documented in `src/features/README.md`.
+Possible follow-ups: statistics counters (blocks mined, distance walked), per-species
+kill advancements, furnace smelting counting as crafting, and a dedicated
+advancements screen instead of the pause-menu list.
 
 ### P4 — Navigation and exploration UX
 

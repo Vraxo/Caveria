@@ -34,6 +34,7 @@ import {
   updateSettings,
 } from '../settings/GameSettings';
 import { SliderControl } from './SliderControl';
+import type { AdvancementListEntry } from '../progression/Advancements';
 import { InventoryModal } from './InventoryModal';
 import {
   getPresetCheckboxValue,
@@ -63,6 +64,8 @@ interface GameOverlayDependencies {
   activeTexturePackId?: string;
   onSelectTexturePack?: (packId: string) => Promise<string>;
   onQuit: (saveCurrent: boolean) => void;
+  /** Returns the pause-screen advancement list; empty while the mechanic is off. */
+  getAdvancementList?: () => ReadonlyArray<AdvancementListEntry>;
 }
 
 const SPLASHES = [
@@ -154,6 +157,8 @@ export class GameOverlayController {
   private rootMenu: RootMenu = 'title';
   private activeMenu: MenuView = 'title';
   private controlsReturnMenu: MenuView = 'pause';
+  private readonly getAdvancementList?: () => ReadonlyArray<AdvancementListEntry>;
+  private advancementToastTimer = 0;
   private hasEnteredWorld = false;
   private deathScreenActive = false;
   private worlds: WorldSummary[] = [];
@@ -177,6 +182,7 @@ export class GameOverlayController {
     this.onDeleteWorld = deps.onDeleteWorld;
     this.onWorldStarted = deps.onWorldStarted;
     this.onLoadingWorld = deps.onLoadingWorld;
+    this.getAdvancementList = deps.getAdvancementList;
     this.texturePacks = deps.texturePacks ?? BUILTIN_TEXTURE_PACKS;
     this.activeTexturePackId = resolveTexturePack(
       this.texturePacks,
@@ -731,6 +737,48 @@ export class GameOverlayController {
     if (menu === 'create-world') this.overlayEl.classList.add('mode-create-world');
     document.body.classList.add('menu-open');
     document.body.classList.toggle('title-menu', titleMode && menu !== 'create-world');
+    if (menu === 'pause') this.renderPauseAdvancements();
+  }
+
+  /** Shows a transient achievement toast at the top of the screen. */
+  public showAdvancementToast(title: string, description: string): void {
+    const toast = document.getElementById('advancement-toast');
+    if (!toast) return;
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = `Advancement: ${title}`;
+    const descriptionEl = document.createElement('span');
+    descriptionEl.textContent = description;
+    toast.replaceChildren(titleEl, descriptionEl);
+    toast.classList.remove('hidden');
+    window.clearTimeout(this.advancementToastTimer);
+    this.advancementToastTimer = window.setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 3200);
+  }
+
+  /** Renders the full advancement catalog (unlocked + locked) into the pause menu. */
+  private renderPauseAdvancements(): void {
+    const list = document.getElementById('pause-advancement-list');
+    const section = document.getElementById('pause-advancements');
+    if (!list || !section) return;
+    const entries = this.getAdvancementList?.() ?? [];
+    section.classList.toggle('hidden', entries.length === 0);
+    if (entries.length === 0) {
+      list.replaceChildren();
+      return;
+    }
+    list.replaceChildren(...entries.map((entry) => {
+      const row = document.createElement('div');
+      row.className = entry.unlocked ? 'advancement-row' : 'advancement-row locked';
+      const title = document.createElement('strong');
+      title.textContent = entry.title;
+      const description = document.createElement('span');
+      description.textContent = entry.unlocked
+        ? entry.description
+        : 'Not yet unlocked';
+      row.append(title, description);
+      return row;
+    }));
   }
 
   private hideMenus(): void {

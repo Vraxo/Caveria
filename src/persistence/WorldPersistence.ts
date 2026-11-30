@@ -80,6 +80,8 @@ export interface CaveriaSaveData {
   respawnBed: [number, number, number] | null;
   mobs: SavedMobSnapshot[];
   worldEdits: SerializedVoxelEdit[];
+  /** Unlocked advancement IDs; unknown strings are preserved for forward compatibility. */
+  advancements: string[];
 }
 
 /** Versioned multi-world local storage. Terrain is regenerated; only metadata and edits are stored. */
@@ -387,6 +389,16 @@ export class WorldPersistence {
       }
     }
 
+    const advancements: string[] = [];
+    if (Array.isArray(raw.advancements)) {
+      for (const id of raw.advancements) {
+        if (typeof id !== 'string' || id.length === 0 || id.length > 64) continue;
+        if (advancements.includes(id)) continue;
+        advancements.push(id);
+        if (advancements.length >= 128) break;
+      }
+    }
+
     return {
       version: SAVE_VERSION,
       worldId: this.worldId,
@@ -435,6 +447,7 @@ export class WorldPersistence {
       respawnBed,
       mobs,
       worldEdits,
+      advancements,
     };
   }
 }
