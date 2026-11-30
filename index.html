@@ -523,6 +523,27 @@
         pointer-events: none;
       }
 
+      /* Wanderer Trade Modal */
+      #trade-modal .inv-window { width: min(92vw, 560px); }
+      #trade-offer-list { display: flex; flex-direction: column; gap: 8px; padding: 0 24px 12px; }
+      .trade-offer {
+        display: flex; align-items: center; gap: 10px;
+        background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px; padding: 8px 10px;
+      }
+      .trade-slot {
+        position: relative; width: 44px; height: 44px; flex: 0 0 auto;
+        background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+      }
+      .trade-slot .trade-count {
+        position: absolute; right: 3px; bottom: 0; font-size: 12px; color: #fff;
+        text-shadow: 0 1px 2px #000; pointer-events: none;
+      }
+      .trade-arrow { font-size: 18px; opacity: 0.8; }
+      .trade-have { font-size: 13px; opacity: 0.85; margin-left: auto; white-space: nowrap; }
+      .trade-btn { padding: 6px 12px; font-size: 13px; }
+      .trade-btn:disabled { opacity: 0.4; cursor: default; }
+
       /* Inventory & Crafting Modal (E) */
       #inventory-modal,
       #furnace-modal,
@@ -2166,6 +2187,20 @@
       </div>
     </div>
 
+    <div id="trade-modal" class="hidden">
+      <div class="inv-window trade-window">
+        <div class="inv-header">
+          <div class="inv-title" id="trade-modal-title">Wanderer</div>
+          <div class="inv-header-actions">
+            <button id="trade-close-btn" class="inv-close" type="button">Resume</button>
+          </div>
+        </div>
+        <div class="inv-section-label">Offers</div>
+        <div id="trade-offer-list"></div>
+        <div id="trade-modal-tip" class="inv-footer-tip">Trades are final. Your available items update after each exchange.</div>
+      </div>
+    </div>
+
     <div id="chest-modal" class="hidden">
       <div class="inv-window">
         <div class="inv-header">
@@ -2489,6 +2524,25 @@
                   <span class="world-option-copy">
                     <strong>Navigation Tools</strong>
                     <small>Selecting a compass shows a heading needle toward world spawn; selecting a map shows a live surface minimap around you. Off hides both HUD tools; the items themselves remain in the world.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
+                <span class="world-category-title">Settlements</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-settlement-options">1 / 1 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-settlement-options">
+                <label class="world-option">
+                  <input id="world-trading-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Wanderer Trading</strong>
+                    <small>A wandering trader sets up near surface ruins and exchanges materials from typed trade tables. Requires Structures; off means no wanderers spawn (saved ones wait dormant). Changing this takes effect on the next world load.</small>
                   </span>
                 </label>
               </div>

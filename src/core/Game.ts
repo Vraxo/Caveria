@@ -54,6 +54,7 @@ import {
 } from '../rendering/textures/TexturePacks';
 import { readSettings, updateSettings } from '../settings/GameSettings';
 import { loadMobPackIfEnabled } from '../features/OptionalMobPackLoader';
+import type { StructurePlacer } from '../Structures/StructurePlacer';
 // Type-only: the perf harness is dynamically imported only when `?perfCapture` is set.
 import type { FrameCapture, PerfReport, PerfReportContext } from '../perf/FrameCapture';
 import type { ScriptedCapture, ScriptedPhase } from '../perf/ScriptedCapture';
@@ -68,6 +69,7 @@ import {
   type WeatherSnapshot,
 } from '../rendering/WeatherEnvironment';
 import { ChestModal } from '../ui/ChestModal';
+import { TradeModal } from '../ui/TradeModal';
 import { DebugHud } from '../ui/DebugHud';
 import { FurnaceModal } from '../ui/FurnaceModal';
 import { GameOverlayController } from '../ui/GameOverlayController';
@@ -129,6 +131,7 @@ export class Game {
   private readonly inventoryModal: InventoryModal;
   private readonly furnaceModal: FurnaceModal;
   private readonly chestModal: ChestModal;
+  private readonly tradeModal: TradeModal;
   private readonly debugHud: DebugHud;
   private readonly overlay: GameOverlayController;
   private readonly touchControls: TouchControls;
@@ -139,6 +142,7 @@ export class Game {
   private readonly chestStorageEnabled: boolean;
   private readonly creativeModeAccessEnabled: boolean;
   private readonly structuresEnabled: boolean;
+  private structurePlacer: StructurePlacer | null = null;
   private readonly keepInventoryEnabled: boolean;
   private readonly advancementsEnabled: boolean;
   private advancementTracker: AdvancementTracker | null = null;
@@ -479,6 +483,12 @@ export class Game {
       (overflow) => this.interactions.tossStackFromPlayer(overflow),
       () => this.closeChestAndResume()
     );
+    this.tradeModal = new TradeModal(
+      this.inventory,
+      this.atlas,
+      () => this.audio.playPickup(),
+      () => this.closeTradeAndResume()
+    );
     this.debugHud = new DebugHud();
     this.movementAudio = new MovementAudioController(this.audio, this.player, this.world);
     this.atmosphere = new AtmosphereController(
@@ -496,7 +506,8 @@ export class Game {
       audio: this.audio,
       inventoryModal: this.inventoryModal,
       isGameplayModalOpen: () =>
-        this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen,
+        this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
+        || this.tradeModal.isOpen,
       currentWorld: {
         worldId,
         worldName: savedGame?.worldName ?? worldName,
@@ -668,6 +679,21 @@ export class Game {
         ];
       }
     );
+    const wandererBehaviorPromise: Promise<MobSpeciesBehavior<any, any> | null> =
+      isMechanicEnabled(this.featureProfile, 'trading')
+        ? import('../trading/WandererSpecies').then((wandererModule) =>
+            new wandererModule.WandererSpecies(
+              this.scene,
+              this.world,
+              this.player,
+              this.drops,
+              this.particles,
+              this.audio,
+              () => this.structurePlacer,
+              (tableId) => this.openTradeScreen(tableId)
+            ) as MobSpeciesBehavior<any, any>
+          )
+        : Promise.resolve(null);
     const [
       temperatureModule,
       waterSurvivalModule,
@@ -681,6 +707,7 @@ export class Game {
       desertWildlifeBehaviors,
       surfaceWildlifeBehaviors,
       cavernCreatureBehaviors,
+      wandererBehavior,
     ] = await Promise.all([
       temperatureModulePromise,
       waterSurvivalModulePromise,
@@ -694,6 +721,7 @@ export class Game {
       desertWildlifePackPromise,
       surfaceWildlifePackPromise,
       cavernCreaturesPackPromise,
+      wandererBehaviorPromise,
     ]);
 
     if (structuresModules) {
@@ -704,6 +732,7 @@ export class Game {
         (wx, wz) => this.world.terrainGen.getSurfaceHeight(wx, wz)
       );
       this.world.attachStructures(placer);
+      this.structurePlacer = placer;
       this.chests.setStructureLoot(new lootModule.StructureLootSource(placer, seed));
     }
     for (const behavior of desertWildlifeBehaviors ?? []) {
@@ -714,6 +743,9 @@ export class Game {
     }
     for (const behavior of cavernCreatureBehaviors ?? []) {
       this.mobs.register(behavior as MobSpeciesBehavior<any, any>);
+    }
+    if (wandererBehavior) {
+      this.mobs.register(wandererBehavior as MobSpeciesBehavior<any, any>);
     }
 
     if (weatherModule) {
@@ -1095,6 +1127,7 @@ export class Game {
               && !this.inventoryModal.isOpen
               && !this.furnaceModal.isOpen
               && !this.chestModal.isOpen
+              && !this.tradeModal.isOpen
               && this.hotbar.selectedStack?.id === ItemId.FishingRod
               && !this.vitals.dead),
         },
@@ -1263,6 +1296,19 @@ export class Game {
     this.overlay.resumeGameplay();
   }
 
+  private openTradeScreen(tableId: string): void {
+    this.interactions.clearTarget();
+    if (!this.tradeModal.open(tableId)) return;
+    this.audio.playInventoryOpen();
+    this.overlay.openGameplayModal();
+  }
+
+  private closeTradeAndResume(): void {
+    this.audio.playInventoryClose();
+    this.tradeModal.close();
+    this.overlay.resumeGameplay();
+  }
+
   private breakChestAt(x: number, y: number, z: number): void {
     if (this.chestModal.isOpenAt(x, y, z)) this.closeChestAndResume();
     this.chests.breakAt(x, y, z);
@@ -1406,7 +1452,8 @@ export class Game {
     }
 
     const modalOpen =
-      this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen;
+      this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
+      || this.tradeModal.isOpen;
     this.touchControls.setVisible(
       this.input.isTouchGameplay && !modalOpen && !this.vitals.dead
     );
@@ -1419,10 +1466,14 @@ export class Game {
     this.features.update('frame-start', dt);
 
     // Toggle workstation/inventory screens with [E] or close with [Escape].
-    if (this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen) {
+    if (
+      this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
+      || this.tradeModal.isOpen
+    ) {
       if (this.input.consumeKeyPress('KeyE') || this.input.consumeKeyPress('Escape')) {
         if (this.furnaceModal.isOpen) this.closeFurnaceAndResume();
         else if (this.chestModal.isOpen) this.closeChestAndResume();
+        else if (this.tradeModal.isOpen) this.closeTradeAndResume();
         else this.closeInventoryAndResume();
       }
     } else if (this.input.isPointerLocked && this.input.consumeKeyPress('KeyE')) {
@@ -1433,7 +1484,8 @@ export class Game {
       this.input.isPointerLocked &&
       !this.inventoryModal.isOpen &&
       !this.furnaceModal.isOpen &&
-      !this.chestModal.isOpen
+      !this.chestModal.isOpen &&
+      !this.tradeModal.isOpen
     ) {
       if (!(this.camelRiding?.isRiding ?? false) && this.input.consumeKeyPress('KeyF')) {
         this.player.flyMode = !this.player.flyMode;
@@ -1534,6 +1586,7 @@ export class Game {
       !this.inventoryModal.isOpen &&
       !this.furnaceModal.isOpen &&
       !this.chestModal.isOpen &&
+      !this.tradeModal.isOpen &&
       this.interactions.activelyMining;
 
     this.heldItemView.setEquipped(this.hotbar.selectedStack);

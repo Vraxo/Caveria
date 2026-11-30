@@ -121,4 +121,12 @@ export class CreatureSoundEffects {
     this.synth.noiseBurst({ duration: 0.62, filterType: 'lowpass', freq: 380, freqEnd: 60, gain: 0.088, attack: 0.01 });
     this.synth.tone({ type: 'sawtooth', freq: 120, freqEnd: 42, duration: 0.64, gain: 0.048, attack: 0.012 });
   }
+
+  public playWandererHit(): void {
+    this.synth.noiseBurst({ duration: 0.11, filterType: 'bandpass', freq: 640, freqEnd: 300, gain: 0.05, attack: 0.004 });
+  }
+
+  public playWandererDeath(): void {
+    this.synth.tone({ type: 'triangle', freq: 340, freqEnd: 120, duration: 0.4, gain: 0.035, attack: 0.01 });
+  }
 }

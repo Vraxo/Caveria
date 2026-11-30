@@ -30,6 +30,17 @@ const featureMocks = vi.hoisted(() => ({
     { species: 'polar-bear' },
   ],
   cavernBehaviors: [{ species: 'crystal-mite' }, { species: 'cave-crawler' }],
+  wandererConstructions: vi.fn(),
+  wandererBehavior: { species: 'wanderer' },
+}));
+
+vi.mock('../../src/trading/WandererSpecies', () => ({
+  WandererSpecies: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.wandererConstructions(...args);
+      return featureMocks.wandererBehavior as never;
+    }
+  },
 }));
 
 vi.mock('../../src/navigation/NavigationHud', () => ({
@@ -255,6 +266,7 @@ describe('Game optional feature initialization', () => {
       featureMocks.behaviors.length
       + featureMocks.surfaceBehaviors.length
       + featureMocks.cavernBehaviors.length
+      + 1 // wanderer (trading on by default)
     );
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
   });
@@ -280,6 +292,7 @@ describe('Game optional feature initialization', () => {
     expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
       ...featureMocks.surfaceBehaviors,
       ...featureMocks.cavernBehaviors,
+      featureMocks.wandererBehavior,
     ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(statusEffects.attachTemperature.mock.invocationCallOrder[0])
@@ -314,6 +327,7 @@ describe('Game optional feature initialization', () => {
       ...featureMocks.behaviors,
       ...featureMocks.surfaceBehaviors,
       ...featureMocks.cavernBehaviors,
+      featureMocks.wandererBehavior,
     ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(mobs.register.mock.invocationCallOrder[0])
@@ -337,6 +351,7 @@ describe('Game optional feature initialization', () => {
     expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
       ...featureMocks.behaviors,
       ...featureMocks.cavernBehaviors,
+      featureMocks.wandererBehavior,
     ]);
   });
 
@@ -355,6 +370,7 @@ describe('Game optional feature initialization', () => {
     expect(mobs.register.mock.calls.map(([behavior]) => behavior)).toEqual([
       ...featureMocks.behaviors,
       ...featureMocks.surfaceBehaviors,
+      featureMocks.wandererBehavior,
     ]);
   });
 
@@ -593,6 +609,30 @@ describe('Game optional feature initialization', () => {
     await initializeOptionalFeatures(game);
 
     expect(featureMocks.navigationConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('loads the wanderer NPC when the trading mechanic is enabled', async () => {
+    const { game } = createUninitializedGame(DEFAULT_WORLD_FEATURE_PROFILE);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.wandererConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('skips the wanderer NPC when trading is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'trading',
+      false
+    );
+    const { game, mobs } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.wandererConstructions).not.toHaveBeenCalled();
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).not.toContain(
+      featureMocks.wandererBehavior
+    );
   });
 
   it('skips the navigation HUD when navigation is disabled', async () => {

@@ -70,6 +70,8 @@ export class AudioManager {
   public playPolarBearRoar(): void { this.creatures.playPolarBearRoar(); }
   public playPolarBearHit(): void { this.creatures.playPolarBearHit(); }
   public playPolarBearDeath(): void { this.creatures.playPolarBearDeath(); }
+  public playWandererHit(): void { this.creatures.playWandererHit(); }
+  public playWandererDeath(): void { this.creatures.playWandererDeath(); }
 
   public playPickup(): void { this.ui.playPickup(); }
   public playCrystalPickup(): void { this.ui.playCrystalPickup(); }

@@ -38,6 +38,10 @@ export const MOB_LOOT_TABLES: Readonly<Record<string, ReadonlyArray<MobLootEntry
   'polar-bear': [
     { item: ItemId.RawRiverFish, chance: 1, minimum: 1, maximum: 2, maximumChance: 0.6 },
   ],
+  wanderer: [
+    { item: ItemId.CaveBerries, chance: 0.85, minimum: 1, maximum: 2, maximumChance: 0.4 },
+    { item: ItemId.WovenFiber, chance: 0.5, minimum: 1, maximum: 1 },
+  ],
 };
 
 export function rollMobLoot(tableId: string, random: () => number = Math.random): ItemStack[] {

@@ -90,6 +90,21 @@ export class Inventory {
     return false;
   }
 
+  /** True when `count` of `itemId` would fit entirely (dry run; mutates nothing). */
+  public hasRoomFor(itemId: ItemId, count: number): boolean {
+    if (count <= 0) return false;
+    const def = ITEMS[itemId];
+    let room = 0;
+    for (const stack of this.slots) {
+      if (!stack) room += def.maxStack;
+      else if (stack.id === itemId && stack.count < def.maxStack) {
+        room += def.maxStack - stack.count;
+      }
+      if (room >= count) return true;
+    }
+    return room >= count;
+  }
+
   public countItem(itemId: ItemId): number {
     return this.slots.reduce((total, stack) => total + (stack?.id === itemId ? stack.count : 0), 0);
   }
