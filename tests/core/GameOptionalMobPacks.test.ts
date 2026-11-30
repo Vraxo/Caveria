@@ -19,6 +19,7 @@ const featureMocks = vi.hoisted(() => ({
   bedConstructions: vi.fn(),
   weatherConstructions: vi.fn(),
   weatherRestores: vi.fn(),
+  navigationConstructions: vi.fn(),
   surfaceConstructions: vi.fn(),
   cavernConstructions: vi.fn(),
   behaviors: [{ species: 'camel' }, { species: 'vulture' }],
@@ -29,6 +30,15 @@ const featureMocks = vi.hoisted(() => ({
     { species: 'polar-bear' },
   ],
   cavernBehaviors: [{ species: 'crystal-mite' }, { species: 'cave-crawler' }],
+}));
+
+vi.mock('../../src/navigation/NavigationHud', () => ({
+  NavigationHud: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.navigationConstructions(...args);
+    }
+    public update(): void {}
+  },
 }));
 
 vi.mock('../../src/DesertWildlife/CamelRidingController', () => ({
@@ -571,5 +581,27 @@ describe('Game optional feature initialization', () => {
     expect(statusEffects.attachTemperature).toHaveBeenCalledOnce();
     expect(featureMocks.waterSurvivalConstructions).not.toHaveBeenCalled();
     expect(featureMocks.fishingConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('loads the navigation HUD when the navigation mechanic is enabled', async () => {
+    const { game } = createUninitializedGame(DEFAULT_WORLD_FEATURE_PROFILE);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.navigationConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('skips the navigation HUD when navigation is disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'navigation',
+      false
+    );
+    const { game } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.navigationConstructions).not.toHaveBeenCalled();
+    expect(featureMocks.temperatureConstructions).toHaveBeenCalledOnce();
   });
 });
