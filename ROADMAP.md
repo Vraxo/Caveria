@@ -62,8 +62,10 @@ heading needle (spawn, retargeting to the waypoint), a held-map surface minimap 
 spawn/waypoint markers, and a reusable waypoint beacon whose amber beam is visible at
 distance — items and recipes are ordinary content, HUD and beam load dynamically only
 while the mechanic is on, and the waypoint persists per world (dormant while off), all
-documented in `src/features/README.md`. Possible follow-ups: structure icons on the
-minimap (seed-derived, generation-gated), a lodestone-style anchor block that
+documented in `src/features/README.md`. A follow-up pass added generation-gated
+structure icons (ruin and vault markers) to the held-map minimap: seed-derived and
+revealed only once the world has stamped the site's chunks, behind an explicit
+structures dependency. Possible follow-ups: a lodestone-style anchor block that
 rebinds the compass, held-map "parchment" fog-of-war, and multiple named waypoints.
 
 ### P5 — Deeper survival systems (shipped)
@@ -75,8 +77,8 @@ inputs (per-stack enchantments sanitized on load), and the `bosses` Vault Sentin
 rare hostile that waits inside buried vaults and pays out its own loot tier. All three
 documented in `src/features/README.md`; the two NPC-style systems depend on P1
 structures for placement. Possible follow-ups: stock limits and haggling for trades,
-enchantment levels and a grindstone-style remover, multi-boss vault variants with
-guards, and structure icons showing vault/ruin sites on the P4 minimap.
+enchantment levels and a grindstone-style remover, and multi-boss vault variants with
+guards.
 
 ## Explicit non-goals (for now)
 

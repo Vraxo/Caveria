@@ -855,6 +855,8 @@ export class Game {
         player: this.player,
         hotbar: this.hotbar,
         getSpawn: () => this.initialSpawnPos,
+        getStructureSites: (x, z, radius) =>
+          this.structurePlacer?.revealedSitesNear(x, z, radius) ?? [],
         initialWaypoint: this.savedWaypoint,
       });
     }

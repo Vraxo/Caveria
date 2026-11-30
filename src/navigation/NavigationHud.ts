@@ -4,6 +4,7 @@ import { ItemId } from '../items/ItemTypes';
 import type { Player } from '../player/Player';
 import type { World } from '../world/World';
 import type { Hotbar } from '../ui/Hotbar';
+import type { StructureKind } from '../Structures/StructurePlacer';
 
 /**
  * Heading needle (compass) and surface minimap (map) HUD. Loaded only when the
@@ -117,12 +118,35 @@ const CANVAS_SIZE = GRID_SIZE * CELL_PX; // 126 px
 const REFRESH_INTERVAL_SECONDS = 1.5;
 const REFRESH_MOVE_BLOCKS = 4;
 
+/**
+ * Map-pixel position for a structure icon, or null when the site center falls
+ * off the visible grid. Icons are exploration intel rather than player-set
+ * markers, so they are not clamped to the edge like the waypoint.
+ */
+export function structureIconPixel(
+  siteX: number,
+  siteZ: number,
+  originX: number,
+  originZ: number
+): { x: number; y: number } | null {
+  const x = (siteX - originX + GRID_RADIUS + 0.5) * CELL_PX;
+  const y = (siteZ - originZ + GRID_RADIUS + 0.5) * CELL_PX;
+  if (x < 5 || x > CANVAS_SIZE - 5 || y < 5 || y > CANVAS_SIZE - 5) return null;
+  return { x, y };
+}
+
 export interface NavigationHudDeps {
   scene: THREE.Scene;
   world: World;
   player: Player;
   hotbar: Hotbar;
   getSpawn: () => { x: number; z: number };
+  /** Revealed ruin/vault sites near a point; yields nothing while structures are off. */
+  getStructureSites: (
+    x: number,
+    z: number,
+    radius: number
+  ) => ReadonlyArray<{ x: number; z: number; kind: StructureKind }>;
   /** Restored per-world waypoint, if any; drives the beacon beam on construction. */
   initialWaypoint?: readonly [number, number, number] | null;
 }
@@ -134,6 +158,7 @@ export class NavigationHud {
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private terrainData: ImageData | null = null;
+  private structureSites: ReadonlyArray<{ x: number; z: number; kind: StructureKind }> = [];
   private originX = 0;
   private originZ = 0;
   private refreshElapsed = REFRESH_INTERVAL_SECONDS;
@@ -259,6 +284,8 @@ export class NavigationHud {
     this.refreshElapsed = 0;
     this.originX = px;
     this.originZ = pz;
+    // Sites follow the terrain cadence: revealed only for chunks stamped this session.
+    this.structureSites = this.deps.getStructureSites(px, pz, GRID_RADIUS + 4);
     const data = this.context.createImageData(CANVAS_SIZE, CANVAS_SIZE);
     const pixels = data.data;
     const blockAt = (x: number, y: number, z: number) => world.getBlock(x, y, z);
@@ -294,6 +321,25 @@ export class NavigationHud {
       x: (worldX - this.originX + GRID_RADIUS + 0.5) * CELL_PX,
       y: (worldZ - this.originZ + GRID_RADIUS + 0.5) * CELL_PX,
     });
+
+    // Structure icons: revealed ruins (stone squares) and buried vaults (violet dots).
+    for (const site of this.structureSites) {
+      const icon = structureIconPixel(site.x, site.z, this.originX, this.originZ);
+      if (!icon) continue;
+      context.strokeStyle = 'rgba(12, 14, 18, 0.9)';
+      context.lineWidth = 1;
+      if (site.kind === 'ruin') {
+        context.fillStyle = '#c3c7cf';
+        context.fillRect(icon.x - 3, icon.y - 3, 6, 6);
+        context.strokeRect(icon.x - 3, icon.y - 3, 6, 6);
+      } else {
+        context.fillStyle = '#b45de8';
+        context.beginPath();
+        context.arc(icon.x, icon.y, 3.4, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+      }
+    }
 
     // World spawn marker.
     const spawn = this.deps.getSpawn();
