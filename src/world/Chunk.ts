@@ -23,6 +23,12 @@ export class Chunk {
   public lightDirty = true;
   /** Highest Y layer known to contain a non-air voxel (`-1` if unknown/empty). */
   public maxNonAirY = -1;
+  /**
+   * Highest non-air Y per column, indexed `lz * CHUNK_SIZE + lx` (`-1` for an empty column).
+   * Maintained by `set` and `recomputeTopHeights`; entries may lag behind removals (never ahead),
+   * so lighting can use them to skip empty sky, which errs slow rather than wrong.
+   */
+  public readonly columnTop = new Int16Array(CHUNK_SIZE * CHUNK_SIZE).fill(-1);
   public opaqueMesh: THREE.Mesh | null = null;
   public waterMesh: THREE.Mesh | null = null;
 
@@ -65,6 +71,28 @@ export class Chunk {
     return -1;
   }
 
+  /**
+   * Rebuilds per-column heights and the chunk maximum from raw `data`. Required after any bulk
+   * write that bypasses `set`, such as worker ingest or replaying saved edits.
+   */
+  public recomputeTopHeights(): void {
+    const tops = this.columnTop;
+    const data = this.data;
+    let max = -1;
+    for (let column = 0; column < tops.length; column++) {
+      let top = -1;
+      for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+        if (data[y * CHUNK_SIZE * CHUNK_SIZE + column] !== 0) {
+          top = y;
+          break;
+        }
+      }
+      tops[column] = top;
+      if (top > max) max = top;
+    }
+    this.maxNonAirY = max;
+  }
+
   public get(lx: number, y: number, lz: number): BlockId {
     if (lx < 0 || lx >= CHUNK_SIZE || lz < 0 || lz >= CHUNK_SIZE || y < 0 || y >= CHUNK_HEIGHT) {
       return BlockId.Air;
@@ -77,8 +105,10 @@ export class Chunk {
       return;
     }
     this.data[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx] = id;
-    if (id !== BlockId.Air && y > this.maxNonAirY) {
-      this.maxNonAirY = y;
+    if (id !== BlockId.Air) {
+      if (y > this.maxNonAirY) this.maxNonAirY = y;
+      const column = lz * CHUNK_SIZE + lx;
+      if (y > this.columnTop[column]) this.columnTop[column] = y;
     }
     this.dirty = true;
   }

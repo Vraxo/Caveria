@@ -11,6 +11,11 @@ const DIRS: ReadonlyArray<readonly [number, number, number]> = [
   [0, 0, -1],
 ];
 
+// Flat direction components for the propagation loops, which probe all six faces per voxel.
+const DIR_X = new Int8Array([1, -1, 0, 0, 0, 0]);
+const DIR_Y = new Int8Array([0, 0, 1, -1, 0, 0]);
+const DIR_Z = new Int8Array([0, 0, 0, 0, 1, -1]);
+
 // Flat LUTs avoid repeated object-property lookups inside tight voxel lighting loops.
 const BLOCK_OPACITY = new Uint8Array(256);
 const BLOCK_EMISSION = new Uint8Array(256);
@@ -277,7 +282,10 @@ function addLightingAtEdit(
 
   let skyTail = 0;
   let directSky = 15;
-  for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+  const editColumn = editLz * CHUNK_SIZE + editLx;
+  const editColumnTop = chunk.columnTop[editColumn];
+  const editStartY = Math.min(CHUNK_HEIGHT - 1, editColumnTop);
+  for (let y = editStartY; y >= 0; y--) {
     const opacity = BLOCK_OPACITY[chunk.data[(y * CHUNK_SIZE + editLz) * CHUNK_SIZE + editLx]];
     if (opacity >= 15) directSky = 0;
     else if (opacity > 0) directSky = Math.max(0, directSky - opacity);
@@ -371,59 +379,150 @@ export function updateLightingAtEdit(
     dirtyChunks.add(Chunk.key(cx, cz));
   };
 
+  // The ±15 window plus its one-voxel shell touches at most a 3x3 block of chunks. Resolve those
+  // once up front instead of invoking the getChunk callback for every voxel and neighbor probe.
+  const cacheCx = worldToChunk(minX - 1);
+  const cacheCz = worldToChunk(minZ - 1);
+  const chunkCache: Array<Chunk | undefined> = new Array(9);
+  for (let iz = 0; iz < 3; iz++) {
+    for (let ix = 0; ix < 3; ix++) {
+      chunkCache[iz * 3 + ix] = getChunk(cacheCx + ix, cacheCz + iz);
+    }
+  }
+  const chunkAt = (cx: number, cz: number): Chunk | undefined => {
+    const ix = cx - cacheCx;
+    const iz = cz - cacheCz;
+    return ix >= 0 && ix < 3 && iz >= 0 && iz < 3
+      ? chunkCache[iz * 3 + ix]
+      : getChunk(cx, cz);
+  };
+
+  // Pass 1: re-cast skylight for every column in the window, top-down. Rows above the window are
+  // unchanged, so once the cast has fully darkened below it the remaining layers cannot matter.
   let skyTail = 0;
   for (let z = minZ; z <= maxZ; z++) {
     const cz = worldToChunk(z);
     const lz = worldToLocal(z);
     for (let x = minX; x <= maxX; x++) {
       const cx = worldToChunk(x);
-      const c = getChunk(cx, cz);
+      const c = chunkAt(cx, cz);
       if (!c) continue;
       const lx = worldToLocal(x);
+      const colBase = lz * CHUNK_SIZE + lx;
+      // Everything above the column's topmost non-air voxel is open sky, so the cast only has to
+      // start there (or at the top of the edit window, whichever is higher).
+      const columnTop = c.columnTop[colBase];
+      const startY = Math.min(CHUNK_HEIGHT - 1, columnTop > maxY ? columnTop : maxY);
       let currentSky = 15;
-      for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-        const opacity = BLOCK_OPACITY[c.data[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx]];
+      for (let y = startY; y >= 0; y--) {
+        const idx = y * LAYER_SIZE + colBase;
+        const opacity = BLOCK_OPACITY[c.data[idx]];
         if (opacity >= 15) currentSky = 0;
-        else if (opacity > 0) currentSky = Math.max(0, currentSky - opacity);
-        if (y < minY || y > maxY) continue;
+        else if (opacity > 0) currentSky = currentSky > opacity ? currentSky - opacity : 0;
 
-        if (c.getSkyLight(lx, y, lz) !== currentSky) {
-          c.setSkyLight(lx, y, lz, currentSky);
-          markDirty(cx, cz);
-        }
-        if (c.getBlockLight(lx, y, lz) !== 0) {
-          c.setBlockLight(lx, y, lz, 0);
-          markDirty(cx, cz);
+        if (y >= minY && y <= maxY) {
+          let packed = c.light[idx];
+          let changed = false;
+          if ((packed >> 4) !== currentSky) {
+            packed = ((currentSky & 0xf) << 4) | (packed & 0xf);
+            c.light[idx] = packed;
+            changed = true;
+          }
+          if ((packed & 0xf) !== 0) {
+            c.light[idx] = packed & 0xf0;
+            changed = true;
+          }
+          if (changed) markDirty(cx, cz);
+        } else if (y < minY && currentSky === 0) {
+          break;
         }
       }
     }
   }
 
+  // Pass 2: enqueue voxels inside the window whose skylight borders something darker.
   for (let z = minZ; z <= maxZ; z++) {
+    const cz = worldToChunk(z);
+    const lz = worldToLocal(z);
     for (let x = minX; x <= maxX; x++) {
       const cx = worldToChunk(x);
-      const cz = worldToChunk(z);
-      const c = getChunk(cx, cz);
+      const c = chunkAt(cx, cz);
       if (!c) continue;
       const lx = worldToLocal(x);
-      const lz = worldToLocal(z);
+      const colBase = lz * CHUNK_SIZE + lx;
       for (let y = minY; y <= maxY; y++) {
-        const level = c.getSkyLight(lx, y, lz);
+        const idx = y * LAYER_SIZE + colBase;
+        const level = c.light[idx] >> 4;
         if (level <= 1) continue;
+        const threshold = level - 1;
         let bordersDarkness = false;
-        for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-          const nx = x + dx;
-          const nz = z + dz;
-          const neighbor = getChunk(worldToChunk(nx), worldToChunk(nz));
-          if (!neighbor) continue;
-          const nlx = worldToLocal(nx);
-          const nlz = worldToLocal(nz);
-          if (BLOCK_OPACITY[neighbor.data[(y * CHUNK_SIZE + nlz) * CHUNK_SIZE + nlx]] >= 15) continue;
-          if (neighbor.getSkyLight(nlx, y, nlz) < level - 1) {
+
+        if (lx > 0) {
+          const nIdx = idx - 1;
+          if (BLOCK_OPACITY[c.data[nIdx]] < 15 && (c.light[nIdx] >> 4) < threshold) {
             bordersDarkness = true;
-            break;
+          }
+        } else {
+          const n = chunkAt(cx - 1, cz);
+          if (n) {
+            const nIdx = y * LAYER_SIZE + lz * CHUNK_SIZE + CHUNK_SIZE - 1;
+            if (BLOCK_OPACITY[n.data[nIdx]] < 15 && (n.light[nIdx] >> 4) < threshold) {
+              bordersDarkness = true;
+            }
           }
         }
+
+        if (!bordersDarkness) {
+          if (lx < CHUNK_SIZE - 1) {
+            const nIdx = idx + 1;
+            if (BLOCK_OPACITY[c.data[nIdx]] < 15 && (c.light[nIdx] >> 4) < threshold) {
+              bordersDarkness = true;
+            }
+          } else {
+            const n = chunkAt(cx + 1, cz);
+            if (n) {
+              const nIdx = y * LAYER_SIZE + lz * CHUNK_SIZE;
+              if (BLOCK_OPACITY[n.data[nIdx]] < 15 && (n.light[nIdx] >> 4) < threshold) {
+                bordersDarkness = true;
+              }
+            }
+          }
+        }
+
+        if (!bordersDarkness) {
+          if (lz > 0) {
+            const nIdx = idx - CHUNK_SIZE;
+            if (BLOCK_OPACITY[c.data[nIdx]] < 15 && (c.light[nIdx] >> 4) < threshold) {
+              bordersDarkness = true;
+            }
+          } else {
+            const n = chunkAt(cx, cz - 1);
+            if (n) {
+              const nIdx = y * LAYER_SIZE + (CHUNK_SIZE - 1) * CHUNK_SIZE + lx;
+              if (BLOCK_OPACITY[n.data[nIdx]] < 15 && (n.light[nIdx] >> 4) < threshold) {
+                bordersDarkness = true;
+              }
+            }
+          }
+        }
+
+        if (!bordersDarkness) {
+          if (lz < CHUNK_SIZE - 1) {
+            const nIdx = idx + CHUNK_SIZE;
+            if (BLOCK_OPACITY[c.data[nIdx]] < 15 && (c.light[nIdx] >> 4) < threshold) {
+              bordersDarkness = true;
+            }
+          } else {
+            const n = chunkAt(cx, cz + 1);
+            if (n) {
+              const nIdx = y * LAYER_SIZE + lx;
+              if (BLOCK_OPACITY[n.data[nIdx]] < 15 && (n.light[nIdx] >> 4) < threshold) {
+                bordersDarkness = true;
+              }
+            }
+          }
+        }
+
         if (!bordersDarkness || skyTail >= MAX_QUEUE) continue;
         qx[skyTail] = x;
         qy[skyTail] = y;
@@ -433,12 +532,13 @@ export function updateLightingAtEdit(
     }
   }
 
+  // Pass 3: seed from lit voxels on the window shell so neighbouring light can refill it.
   for (let z = minZ - 1; z <= maxZ + 1; z++) {
     const cz = worldToChunk(z);
     const lz = worldToLocal(z);
     for (let x = minX - 1; x <= maxX + 1; x++) {
       const cx = worldToChunk(x);
-      const c = getChunk(cx, cz);
+      const c = chunkAt(cx, cz);
       if (!c) continue;
       const lx = worldToLocal(x);
       const onXZShell = x === minX - 1 || x === maxX + 1
@@ -447,7 +547,9 @@ export function updateLightingAtEdit(
       const yEnd = Math.min(CHUNK_HEIGHT - 1, maxY + 1);
       for (let y = yStart; y <= yEnd; y++) {
         const onShell = onXZShell || y === minY - 1 || y === maxY + 1;
-        if (!onShell || c.getSkyLight(lx, y, lz) <= 1 || skyTail >= MAX_QUEUE) continue;
+        if (!onShell || skyTail >= MAX_QUEUE) continue;
+        const idx = y * LAYER_SIZE + lz * CHUNK_SIZE + lx;
+        if ((c.light[idx] >> 4) <= 1) continue;
         qx[skyTail] = x;
         qy[skyTail] = y;
         qz[skyTail] = z;
@@ -457,13 +559,15 @@ export function updateLightingAtEdit(
   }
   propagateSkyQueue(0, skyTail, getChunk, markDirty);
 
+  // Pass 4: clear block light in the window, re-seed emitting blocks, and pull in light that
+  // crosses the shell.
   let blkTail = 0;
   for (let z = minZ - 1; z <= maxZ + 1; z++) {
     const cz = worldToChunk(z);
     const lz = worldToLocal(z);
     for (let x = minX - 1; x <= maxX + 1; x++) {
       const cx = worldToChunk(x);
-      const c = getChunk(cx, cz);
+      const c = chunkAt(cx, cz);
       if (!c) continue;
       const lx = worldToLocal(x);
 
@@ -473,17 +577,18 @@ export function updateLightingAtEdit(
 
       for (let y = yStart; y <= yEnd; y++) {
         const onShell = onXZShell || y === minY - 1 || y === maxY + 1;
+        const idx = y * LAYER_SIZE + lz * CHUNK_SIZE + lx;
         if (onShell) {
-          if (c.getBlockLight(lx, y, lz) > 1 && blkTail < MAX_QUEUE) {
+          if ((c.light[idx] & 0xf) > 1 && blkTail < MAX_QUEUE) {
             qx[blkTail] = x;
             qy[blkTail] = y;
             qz[blkTail] = z;
             blkTail++;
           }
         } else {
-          const em = BLOCK_EMISSION[c.data[(y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx]];
+          const em = BLOCK_EMISSION[c.data[idx]];
           if (em > 0) {
-            c.setBlockLight(lx, y, lz, em);
+            c.light[idx] = (c.light[idx] & 0xf0) | (em & 0xf);
             if (blkTail < MAX_QUEUE) {
               qx[blkTail] = x;
               qy[blkTail] = y;
@@ -544,10 +649,9 @@ function propagateSkyQueue(
     if (cur <= 1) continue;
 
     for (let d = 0; d < 6; d++) {
-      const dir = DIRS[d];
-      const nx = x + dir[0];
-      const ny = y + dir[1];
-      const nz = z + dir[2];
+      const nx = x + DIR_X[d];
+      const ny = y + DIR_Y[d];
+      const nz = z + DIR_Z[d];
       if (ny < 0 || ny >= CHUNK_HEIGHT) continue;
 
       const ncx = nx >> 4;
@@ -612,10 +716,9 @@ function propagateBlockQueue(
     if (cur <= 1) continue;
 
     for (let d = 0; d < 6; d++) {
-      const dir = DIRS[d];
-      const nx = x + dir[0];
-      const ny = y + dir[1];
-      const nz = z + dir[2];
+      const nx = x + DIR_X[d];
+      const ny = y + DIR_Y[d];
+      const nz = z + DIR_Z[d];
       if (ny < 0 || ny >= CHUNK_HEIGHT) continue;
 
       const ncx = nx >> 4;

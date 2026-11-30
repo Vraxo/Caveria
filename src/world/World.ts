@@ -308,6 +308,7 @@ export class World {
               if (!this.chunks.has(key)) {
                 const chunk = new Chunk(result.cx, result.cz);
                 chunk.data.set(result.data);
+                chunk.recomputeTopHeights();
                 this.applySavedEdits(chunk);
                 this.chunks.set(key, chunk);
               }
@@ -417,6 +418,7 @@ export class World {
 
       const chunk = new Chunk(generated.cx, generated.cz);
       chunk.data.set(generated.data);
+      chunk.recomputeTopHeights();
       this.applySavedEdits(chunk);
       this.chunks.set(key, chunk);
       this.markMeshedNeighborsDirty(generated.cx, generated.cz);
@@ -588,7 +590,15 @@ export class World {
   private applySavedEdits(chunk: Chunk): void {
     const bucket = this.editsByChunk.get(Chunk.numKey(chunk.cx, chunk.cz));
     if (!bucket) return;
-    for (const [index, block] of bucket.blocks) chunk.data[index] = block;
+    for (const [index, block] of bucket.blocks) {
+      chunk.data[index] = block;
+      if (block !== BlockId.Air) {
+        const y = index >> 8;
+        const column = index & 0xff;
+        if (y > chunk.columnTop[column]) chunk.columnTop[column] = y;
+        if (y > chunk.maxNonAirY) chunk.maxNonAirY = y;
+      }
+    }
     chunk.dirty = true;
   }
 

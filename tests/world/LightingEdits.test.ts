@@ -65,4 +65,47 @@ describe('lighting edits', () => {
     // Block light from torch at left(15, 10, 8) should bleed into right(0, 10, 8).
     expect(right.getBlockLight(0, 10, 8)).toBe(BLOCKS[BlockId.Torch].lightEmission - 1);
   });
+
+  it('rebuilds the ±15 window when an opaque block occludes light', () => {
+    const { chunk, lookup } = litChunk();
+
+    // Light the area with a torch so the rebuild has block light to clear.
+    chunk.set(8, 40, 8, BlockId.Torch);
+    updateLightingAtEdit(8, 40, 8, BlockId.Air, BlockId.Torch, lookup);
+    expect(chunk.getBlockLight(9, 40, 8)).toBe(BLOCKS[BlockId.Torch].lightEmission - 1);
+    expect(chunk.getSkyLight(8, 40, 8)).toBe(15);
+
+    // Replacing the torch with stone is an occluding edit: it must clear the stale block light,
+    // shadow the column below, and leave open sky above untouched.
+    chunk.set(8, 40, 8, BlockId.Stone);
+    const dirty = updateLightingAtEdit(8, 40, 8, BlockId.Torch, BlockId.Stone, lookup);
+
+    expect(chunk.getBlockLight(9, 40, 8)).toBe(0);
+    expect(chunk.getSkyLight(8, 40, 8)).toBe(0);
+    expect(chunk.getSkyLight(8, 39, 8)).toBeLessThan(15);
+    expect(chunk.getSkyLight(8, 41, 8)).toBe(15);
+    expect([...dirty]).toEqual(['0,0']);
+  });
+
+  it('keeps the rebuild consistent when the edit sits on a chunk border', () => {
+    const west = new Chunk(0, 0);
+    const east = new Chunk(1, 0);
+    const map = new Map<number, Chunk>([
+      [Chunk.numKey(0, 0), west],
+      [Chunk.numKey(1, 0), east],
+    ]);
+    const lookup = (cx: number, cz: number) => map.get(Chunk.numKey(cx, cz));
+    initializeChunkLighting(west, lookup, () => {});
+    initializeChunkLighting(east, lookup, () => {});
+
+    // A block placed on the shared border shadows its own column but must not leak into the
+    // neighbour's open column, and the ±15 window must dirty both chunks.
+    west.set(15, 60, 8, BlockId.Stone);
+    const dirty = updateLightingAtEdit(15, 60, 8, BlockId.Air, BlockId.Stone, lookup);
+
+    expect(west.getSkyLight(15, 60, 8)).toBe(0);
+    expect(west.getSkyLight(15, 59, 8)).toBeLessThan(15);
+    expect(east.getSkyLight(0, 59, 8)).toBe(15);
+    expect([...dirty].sort()).toEqual(['0,0', '1,0']);
+  });
 });
