@@ -13,8 +13,11 @@ import {
 } from '../rendering/VoxelMaterial';
 import { BlockId } from '../content/BlockId';
 import { CHUNK_HEIGHT, CHUNK_SIZE, Chunk } from './Chunk';
-import { buildChunkGeometries } from './ChunkMesher';
+import { buildChunkMeshData } from './ChunkMesher';
 import { ChunkPipeline, type GeneratedChunkData } from './ChunkPipeline';
+import { MeshPipeline, type MeshedChunk } from './MeshPipeline';
+import type { MeshData } from './meshing/GeometryBuilder';
+import { createBufferGeometry } from './meshing/ThreeGeometryAdapter';
 import { initializeChunkLighting, updateLightingAtEdit } from './Lighting';
 import { TerrainGen } from './TerrainGen';
 
@@ -34,6 +37,20 @@ interface SpiralOffset {
 const STREAM_FRAME_BUDGET_MS = 3.5;
 /** Max concurrent terrain generation jobs queued on the worker pool. */
 const MAX_IN_FLIGHT_CHUNKS = 8;
+/** Max mesh jobs handed to the worker pool in a single frame (each costs one snapshot copy). */
+const MAX_MESH_DISPATCHES_PER_FRAME = 3;
+
+/** A worker mesh that finished and is waiting for the apply budget. */
+interface CompletedMeshJob extends MeshedChunk {
+  readonly key: number;
+  /** Chunk revision the snapshot was taken at; a newer revision discards the result. */
+  readonly revision: number;
+}
+
+export interface WorldOptions {
+  /** Test seam: inject a pipeline backed by in-process workers. */
+  readonly meshPipeline?: MeshPipeline;
+}
 
 function yieldToBrowserFrame(): Promise<void> {
   return new Promise((resolve) => {
@@ -55,6 +72,11 @@ export class World {
 
   private readonly chunks = new Map<number, Chunk>();
   private readonly chunkPipeline: ChunkPipeline;
+  private readonly meshPipeline: MeshPipeline;
+  /** Chunk key -> revision of the mesh job currently in flight for it. */
+  private readonly meshInFlight = new Map<number, number>();
+  private readonly completedMeshQueue: CompletedMeshJob[] = [];
+  private meshPipelineDisabled = false;
   private readonly pendingChunks = new Set<number>();
   private readonly completedGenQueue: GeneratedChunkData[] = [];
   private spiralOffsets: readonly SpiralOffset[];
@@ -72,12 +94,14 @@ export class World {
     renderDistance = 5,
     savedEdits: SerializedVoxelEdit[] = [],
     biomeSize: BiomeSize = 'standard',
-    biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
+    biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE,
+    options: WorldOptions = {}
   ) {
     this.scene = scene;
     this.atlas = atlas;
     this.terrainGen = new TerrainGen(seed, undefined, undefined, biomeSize, biomeSelection);
     this.chunkPipeline = new ChunkPipeline(seed, biomeSize, biomeSelection);
+    this.meshPipeline = options.meshPipeline ?? new MeshPipeline();
     this.renderDistanceChunks = Math.max(1, Math.floor(renderDistance));
     this.lightUniforms = createVoxelLightUniforms();
     this.spiralOffsets = this.buildSpiralOffsets(this.renderDistanceChunks);
@@ -104,6 +128,11 @@ export class World {
 
   public get renderDistance(): number {
     return this.renderDistanceChunks;
+  }
+
+  /** True when chunk meshing runs on worker threads rather than inside `updateStreaming`. */
+  public get meshingOffThread(): boolean {
+    return this.meshPipeline.supported && !this.meshPipeline.failed && !this.meshPipelineDisabled;
   }
 
   /** Changes the streaming radius and lets the next frame unload or request the new range. */
@@ -227,7 +256,7 @@ export class World {
       const acx = Number(key.slice(0, comma));
       const acz = Number(key.slice(comma + 1));
       const affected = this.getChunk(acx, acz);
-      if (affected) affected.dirty = true;
+      if (affected) affected.markMeshDirty();
     }
 
     return true;
@@ -430,17 +459,32 @@ export class World {
       ingested++;
     }
 
-    // 4. Time-budgeted chunk meshing (nearest first; defer outer chunks until cardinal neighbors exist).
+    // 4a. Apply worker meshes that finished, within whatever budget is left. Uploading a finished
+    // mesh is cheap (geometry attributes only), so this rarely breaks early.
+    let applied = 0;
+    while (this.completedMeshQueue.length > 0) {
+      if (applied > 0 && performance.now() - frameStart >= STREAM_FRAME_BUDGET_MS) break;
+      this.applyCompletedMesh(this.completedMeshQueue.shift()!);
+      applied++;
+    }
+
+    // 4b. Queue dirty chunks, nearest first; defer outer chunks until cardinal neighbors exist.
+    // Off-thread, a dispatch is a snapshot copy plus a postMessage, so the per-chunk budget check
+    // is only a fairness guard and the real cost lands on the worker.
+    const offThread = this.meshingOffThread;
     let meshed = 0;
     for (let i = 0; i < this.spiralOffsets.length; i++) {
       if (meshed > 0 && performance.now() - frameStart >= STREAM_FRAME_BUDGET_MS) break;
       if (meshed === 0 && ingested > 0 && performance.now() - frameStart >= STREAM_FRAME_BUDGET_MS) break;
+      if (offThread && (meshed >= MAX_MESH_DISPATCHES_PER_FRAME || !this.meshPipeline.canAccept)) break;
 
       const off = this.spiralOffsets[i];
       const cx = pCx + off.dx;
       const cz = pCz + off.dz;
-      const chunk = this.chunks.get(Chunk.numKey(cx, cz));
+      const key = Chunk.numKey(cx, cz);
+      const chunk = this.chunks.get(key);
       if (!chunk || !chunk.dirty) continue;
+      if (offThread && this.meshInFlight.has(key)) continue;
 
       // Avoid rebuilding newly streamed outer chunks 4-5x as neighbors arrive one by one.
       const hasExistingMesh = chunk.opaqueMesh !== null || chunk.waterMesh !== null;
@@ -448,7 +492,11 @@ export class World {
         continue;
       }
 
-      this.rebuildChunkMesh(chunk);
+      if (offThread) {
+        this.dispatchChunkMesh(chunk);
+      } else {
+        this.rebuildChunkMesh(chunk);
+      }
       meshed++;
     }
   }
@@ -599,7 +647,7 @@ export class World {
         if (y > chunk.maxNonAirY) chunk.maxNonAirY = y;
       }
     }
-    chunk.dirty = true;
+    chunk.markMeshDirty();
   }
 
   private markMeshedNeighborsDirty(cx: number, cz: number): void {
@@ -612,21 +660,20 @@ export class World {
   private markMeshedChunkDirty(cx: number, cz: number): void {
     const neighbor = this.chunks.get(Chunk.numKey(cx, cz));
     if (neighbor && (neighbor.opaqueMesh !== null || neighbor.waterMesh !== null)) {
-      neighbor.dirty = true;
+      neighbor.markMeshDirty();
     }
   }
 
   private markChunkDirty(cx: number, cz: number): void {
     const neighbor = this.chunks.get(Chunk.numKey(cx, cz));
     if (neighbor) {
-      neighbor.dirty = true;
+      neighbor.markMeshDirty();
     }
   }
 
+  /** Synchronous mesh rebuild: the fallback path and the loading-screen path. */
   private rebuildChunkMesh(chunk: Chunk): void {
-    chunk.disposeMeshes(this.scene);
-
-    const { opaque, water } = buildChunkGeometries(
+    const mesh = buildChunkMeshData(
       chunk,
       (wx, wy, wz) => this.getBlock(wx, wy, wz),
       (wx, wy, wz) => this.getPackedLight(wx, wy, wz),
@@ -634,8 +681,57 @@ export class World {
       (qcx, qcz) => this.getChunk(qcx, qcz)
     );
 
+    chunk.disposeMeshes(this.scene);
+    this.attachChunkMesh(chunk, mesh.opaque, mesh.water);
+    chunk.dirty = false;
+  }
+
+  /**
+   * Hands one chunk to the mesh pool. The existing mesh stays in the scene until the result lands,
+   * so a rebuild never leaves a hole; a newer edit invalidates the in-flight revision instead.
+   */
+  private dispatchChunkMesh(chunk: Chunk): void {
+    const key = Chunk.numKey(chunk.cx, chunk.cz);
+    const revision = chunk.meshRevision;
+    this.meshInFlight.set(key, revision);
+    chunk.dirty = false;
+
+    this.meshPipeline
+      .submit(chunk, (cx, cz) => this.getChunk(cx, cz))
+      .then((result) => {
+        this.meshInFlight.delete(key);
+        this.completedMeshQueue.push({ ...result, key, revision });
+      })
+      .catch(() => {
+        this.meshInFlight.delete(key);
+        // A rejected job means the pool is unusable this session; go back to synchronous meshing
+        // for the rest of the world rather than retrying a broken worker every frame.
+        this.meshPipelineDisabled = true;
+        const current = this.chunks.get(key);
+        if (current) current.markMeshDirty();
+      });
+  }
+
+  private applyCompletedMesh(job: CompletedMeshJob): void {
+    const chunk = this.chunks.get(job.key);
+    if (!chunk) return;
+
+    // The chunk changed while this snapshot was being meshed; the dirty flag re-queues it.
+    if (chunk.meshRevision !== job.revision) {
+      chunk.dirty = true;
+      return;
+    }
+
+    chunk.disposeMeshes(this.scene);
+    this.attachChunkMesh(chunk, job.opaque, job.water);
+    chunk.dirty = false;
+  }
+
+  private attachChunkMesh(chunk: Chunk, opaqueData: MeshData | null, waterData: MeshData | null): void {
     const worldX = chunk.cx * CHUNK_SIZE;
     const worldZ = chunk.cz * CHUNK_SIZE;
+    const opaque = createBufferGeometry(opaqueData);
+    const water = createBufferGeometry(waterData);
 
     if (opaque) {
       const mesh = new THREE.Mesh(opaque, this.opaqueMaterial);
@@ -655,7 +751,5 @@ export class World {
       this.scene.add(mesh);
       chunk.waterMesh = mesh;
     }
-
-    chunk.dirty = false;
   }
 }

@@ -8,6 +8,19 @@ export const SEA_LEVEL = 44;
 const CHUNK_KEY_OFFSET = 0x800000;
 const CHUNK_KEY_STRIDE = 0x1000000;
 
+/** Highest non-air Y layer in a raw chunk volume (`-1` when the chunk is empty). */
+export function computeMaxNonAirY(data: Uint8Array): number {
+  const layerSize = CHUNK_SIZE * CHUNK_SIZE;
+  for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+    const start = y * layerSize;
+    const end = start + layerSize;
+    for (let i = start; i < end; i++) {
+      if (data[i] !== 0) return y;
+    }
+  }
+  return -1;
+}
+
 export class Chunk {
   public readonly cx: number;
   public readonly cz: number;
@@ -20,6 +33,11 @@ export class Chunk {
   public readonly light: Uint8Array;
 
   public dirty = true;
+  /**
+   * Bumped on every mesh-dirtying change. A worker mesh built from an older revision is dropped
+   * instead of applied, so an edit made while a job is in flight cannot flash a stale mesh.
+   */
+  public meshRevision = 0;
   public lightDirty = true;
   /** Highest Y layer known to contain a non-air voxel (`-1` if unknown/empty). */
   public maxNonAirY = -1;
@@ -40,6 +58,12 @@ export class Chunk {
     this.light = new Uint8Array(total);
   }
 
+  /** Marks the chunk for remeshing and invalidates any mesh job already in flight. */
+  public markMeshDirty(): void {
+    this.dirty = true;
+    this.meshRevision++;
+  }
+
   public static key(cx: number, cz: number): string {
     return `${cx},${cz}`;
   }
@@ -55,20 +79,8 @@ export class Chunk {
 
   /** Scans top-down to find the highest non-air Y layer so lighting/meshing skip empty sky. */
   public recomputeMaxNonAirY(): number {
-    const data = this.data;
-    const layerSize = CHUNK_SIZE * CHUNK_SIZE;
-    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-      const start = y * layerSize;
-      const end = start + layerSize;
-      for (let i = start; i < end; i++) {
-        if (data[i] !== 0) {
-          this.maxNonAirY = y;
-          return y;
-        }
-      }
-    }
-    this.maxNonAirY = -1;
-    return -1;
+    this.maxNonAirY = computeMaxNonAirY(this.data);
+    return this.maxNonAirY;
   }
 
   /**
@@ -110,7 +122,7 @@ export class Chunk {
       const column = lz * CHUNK_SIZE + lx;
       if (y > this.columnTop[column]) this.columnTop[column] = y;
     }
-    this.dirty = true;
+    this.markMeshDirty();
   }
 
   public getSkyLight(lx: number, y: number, lz: number): number {

@@ -39,6 +39,8 @@ npx vitest bench --run --compare bench-results/bench.json
 | `lighting.bench.ts` | `updateLightingAtEdit` (stone broken, torch placed) | Incremental light-increase path triggered by player edits |
 | `lighting.bench.ts` | `updateLightingAtEdit` (opaque block placed, centre and chunk corner) | Bounded radius-15 rebuild used when an edit occludes light |
 | `meshing.bench.ts` | `buildChunkMeshData` (3×3 fast path, fallback getter path) | Opaque + water buffer generation, including AO/light sampling |
+| `meshing.bench.ts` | `writeMeshSnapshot` | Main-thread cost of queuing one worker mesh job (own chunk + 8 halos) |
+| `meshing.bench.ts` | `runMeshJob` | Worker-side meshing from a snapshot, including halo decode and buffer encoding |
 
 Each suite builds its fixtures in `beforeAll`-style module scope (`fixtures.ts`), so fixture
 construction is not part of any measurement. Edit benchmarks restore the fixture from a snapshot at
@@ -59,7 +61,9 @@ values vary by CPU; treat these as ratios and a sanity check, not a target.
 | `updateLightingAtEdit` — stone broken (light increase) | ~0.024 ms |
 | `updateLightingAtEdit` — torch placed (light increase) | ~1.0 ms |
 | `updateLightingAtEdit` — opaque block placed (centre / corner) | ~3.5 ms / ~3.4 ms |
-| `buildChunkMeshData` — fast path / fallback | ~4.9 ms / ~5.1 ms |
+| `buildChunkMeshData` — fast path / fallback | ~5.0 ms / ~5.2 ms |
+| `writeMeshSnapshot` — one worker dispatch | ~0.028 ms |
+| `runMeshJob` — worker-side meshing | ~5.0 ms |
 
 ## Findings
 
@@ -81,12 +85,19 @@ The suite paid for itself on its first run. All three regressions it exposed hav
   light must flood a ~14-block radius (≈11k voxels × 6 probes); breaking a block costs ~0.02 ms
   because no light level actually rises. The remaining cost is the flood itself, not overhead.
 
+- **Meshing no longer overruns the frame slice.** `buildChunkMeshData` ran on the main thread
+  against `World.ts`'s 3.5 ms `STREAM_FRAME_BUDGET_MS`, and a single chunk (~4.9 ms) could not be
+  split, so every chunk-building frame ran ~1.4 ms long. `MeshPipeline` now snapshots the chunk and
+  its one-voxel halo (~83 KB) and meshes on a `MeshWorker` pool; the main thread pays 0.028 ms to
+  queue a job and a geometry upload to apply it, and the ~5.0 ms lands on a worker. Snapshot output
+  is byte-identical to the synchronous mesher for every fixture in
+  `tests/world/MeshSnapshot.test.ts`, and `World` still falls back to synchronous meshing when no
+  worker can be created.
+
 What is still open:
 
-- **One mesh still overruns the frame slice.** 4.9 ms against `World.ts`'s 3.5 ms
-  `STREAM_FRAME_BUDGET_MS` means a chunk-building frame can run ~1.4 ms long (~8.4 ms total,
-  ≈115 FPS). `buildChunkMeshData` is already a pure typed-array stage documented as
-  transfer-friendly, so moving it into a `ChunkWorker`-style pool is the structural fix; the
-  synchronous path should stay as the fallback.
 - **Worst-case lighting init (~9.3 ms)** applies only when a chunk is lit before its neighbours; the
   typical load is ~1.7 ms. `populateChunk` (~5.8 ms) runs in `ChunkWorker`, off the main thread.
+  Lighting, unlike meshing, still runs inside the streaming budget on the main thread.
+- **No browser capture yet.** Every number here is Node CPU time. Frame pacing, GPU upload cost of
+  the geometry handed over by the mesh worker, and heap behaviour still need a real browser profile.

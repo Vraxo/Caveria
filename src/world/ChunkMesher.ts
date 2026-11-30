@@ -1,7 +1,6 @@
-import type * as THREE from 'three';
 import { BlockId } from '../content/BlockId';
 import { BLOCKS } from '../content/BlockRegistry';
-import { CHUNK_HEIGHT, CHUNK_SIZE, Chunk } from './Chunk';
+import { CHUNK_HEIGHT, CHUNK_SIZE, computeMaxNonAirY } from './Chunk';
 import { FACES } from './meshing/FaceTopology';
 import { GeometryBuilder, MeshData } from './meshing/GeometryBuilder';
 import { AO_CURVE, LIGHT_CURVE, sampleLightCurve } from './meshing/LightCurves';
@@ -12,11 +11,24 @@ import {
   emitTorchGeometry,
   TileUvProvider,
 } from './meshing/SpecialShapeEmitters';
-import { createBufferGeometry } from './meshing/ThreeGeometryAdapter';
 
 export type WorldBlockGetter = (wx: number, wy: number, wz: number) => BlockId;
 export type WorldLightGetter = (wx: number, wy: number, wz: number) => number;
-export type MesherChunkLookup = (cx: number, cz: number) => Chunk | undefined;
+
+/**
+ * The voxel data `buildChunkMeshData` reads. `Chunk` satisfies it structurally; worker-side
+ * snapshot objects implement the same shape so both paths share one mesher.
+ */
+export interface MesherChunkSource {
+  readonly cx: number;
+  readonly cz: number;
+  readonly data: Uint8Array;
+  /** Packed light: high nibble skylight, low nibble block light. */
+  readonly light: Uint8Array;
+  readonly maxNonAirY: number;
+}
+
+export type MesherChunkLookup = (cx: number, cz: number) => MesherChunkSource | undefined;
 
 export interface ChunkMeshData {
   opaque: MeshData | null;
@@ -66,7 +78,7 @@ let uvGeneration = 0;
 
 /** Pure voxel-to-typed-array stage; suitable for transfer from a worker. */
 export function buildChunkMeshData(
-  chunk: Chunk,
+  chunk: MesherChunkSource,
   getWorldBlock: WorldBlockGetter,
   getWorldPackedLight: WorldLightGetter,
   atlas: TileUvProvider,
@@ -85,18 +97,18 @@ export function buildChunkMeshData(
   const data = chunk.data;
   const light = chunk.light;
 
-  const maxY = chunk.maxNonAirY >= 0 ? chunk.maxNonAirY : chunk.recomputeMaxNonAirY();
+  const maxY = chunk.maxNonAirY >= 0 ? chunk.maxNonAirY : computeMaxNonAirY(data);
   if (maxY < 0) return { opaque: null, water: null };
 
   // Pre-fetch the 3x3 chunk neighborhood once so border & AO samples never call string-keyed maps.
-  let n00: Chunk | undefined;
-  let n10: Chunk | undefined;
-  let n20: Chunk | undefined;
-  let n01: Chunk | undefined;
-  let n21: Chunk | undefined;
-  let n02: Chunk | undefined;
-  let n12: Chunk | undefined;
-  let n22: Chunk | undefined;
+  let n00: MesherChunkSource | undefined;
+  let n10: MesherChunkSource | undefined;
+  let n20: MesherChunkSource | undefined;
+  let n01: MesherChunkSource | undefined;
+  let n21: MesherChunkSource | undefined;
+  let n02: MesherChunkSource | undefined;
+  let n12: MesherChunkSource | undefined;
+  let n22: MesherChunkSource | undefined;
   const hasGrid = getChunk !== undefined;
   if (getChunk) {
     n00 = getChunk(cx - 1, cz - 1);
@@ -109,7 +121,7 @@ export function buildChunkMeshData(
     n22 = getChunk(cx + 1, cz + 1);
   }
 
-  const neighborChunkFor = (lx: number, lz: number): Chunk | undefined => {
+  const neighborChunkFor = (lx: number, lz: number): MesherChunkSource | undefined => {
     if (lz < 0) {
       if (lx < 0) return n00;
       if (lx >= CHUNK_SIZE) return n20;
@@ -410,17 +422,3 @@ export function buildChunkMeshData(
   };
 }
 
-/** Main-thread compatibility adapter used by World; mesh data itself remains Three.js-independent. */
-export function buildChunkGeometries(
-  chunk: Chunk,
-  getWorldBlock: WorldBlockGetter,
-  getWorldPackedLight: WorldLightGetter,
-  atlas: TileUvProvider,
-  getChunk?: MesherChunkLookup
-): { opaque: THREE.BufferGeometry | null; water: THREE.BufferGeometry | null } {
-  const data = buildChunkMeshData(chunk, getWorldBlock, getWorldPackedLight, atlas, getChunk);
-  return {
-    opaque: createBufferGeometry(data.opaque),
-    water: createBufferGeometry(data.water),
-  };
-}
