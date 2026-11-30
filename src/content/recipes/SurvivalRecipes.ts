@@ -308,5 +308,20 @@ export const SURVIVAL_RECIPES: ReadonlyArray<CraftingRecipe> = [
     outputId: ItemId.PurifiedCrystalTonic,
     outputCount: 1,
   },
+  {
+    name: 'Compass',
+    pattern: [[ItemId.GoldIngot], [S]],
+    outputId: ItemId.Compass,
+    outputCount: 1,
+  },
+  {
+    name: 'Map',
+    pattern: [
+      [F, K],
+      [F, F],
+    ],
+    outputId: ItemId.Map,
+    outputCount: 1,
+  },
 
 ];

@@ -113,6 +113,10 @@ export enum ItemId {
   CookedEgg = 194,
   RawRabbit = 195,
   CookedRabbit = 196,
+
+  // Navigation
+  Compass = 197,
+  Map = 198,
 }
 
 export type ArmorSlot = 'helmet' | 'chestplate' | 'leggings' | 'boots';

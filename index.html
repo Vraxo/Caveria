@@ -1901,6 +1901,80 @@
         body.title-menu canvas#game-canvas, .menu-splash { animation: none; }
       }
 
+      #compass-hud {
+        position: fixed;
+        top: 104px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 12;
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        background: rgba(12, 14, 18, 0.55);
+        pointer-events: none;
+      }
+      #compass-hud.hidden { display: none; }
+      #compass-needle {
+        position: absolute;
+        inset: 8px;
+        border-radius: 50%;
+        background:
+          linear-gradient(to right, transparent 47%, rgba(255, 255, 255, 0.25) 47%, rgba(255, 255, 255, 0.25) 53%, transparent 53%),
+          linear-gradient(to bottom, transparent 47%, rgba(255, 255, 255, 0.25) 47%, rgba(255, 255, 255, 0.25) 53%, transparent 53%);
+        border-radius: 50%;
+        will-change: transform;
+      }
+      #compass-needle::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 4px;
+        width: 0;
+        height: 0;
+        transform: translateX(-50%);
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-bottom: 18px solid #e2544c;
+      }
+      #compass-needle::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 4px;
+        width: 0;
+        height: 0;
+        transform: translateX(-50%);
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-top: 18px solid #e8ecf2;
+      }
+      #compass-label {
+        position: absolute;
+        left: 50%;
+        bottom: -20px;
+        transform: translateX(-50%);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: rgba(244, 246, 250, 0.85);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        white-space: nowrap;
+      }
+      #minimap-canvas {
+        position: fixed;
+        top: 56px;
+        right: 12px;
+        z-index: 12;
+        width: 126px;
+        height: 126px;
+        image-rendering: pixelated;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 6px;
+        background: rgba(12, 14, 18, 0.75);
+        pointer-events: none;
+      }
+      #minimap-canvas.hidden { display: none; }
+
       #advancement-toast {
         position: fixed;
         top: 72px;
@@ -1986,6 +2060,11 @@
     <button id="audio-toggle" type="button" title="Toggle procedural audio">🔊 Sound On [M]</button>
     <div id="save-status" aria-live="polite"></div>
     <div id="advancement-toast" class="hidden" role="status" aria-live="polite"></div>
+    <div id="compass-hud" class="hidden" aria-hidden="true">
+      <div id="compass-needle"></div>
+      <div id="compass-label">Spawn</div>
+    </div>
+    <canvas id="minimap-canvas" width="126" height="126" class="hidden"></canvas>
 
     <div id="hotbar-wrapper">
       <div id="selected-block-label">Torch</div>
@@ -2391,6 +2470,25 @@
                   <span class="world-option-copy">
                     <strong>Advancements</strong>
                     <small>Earn milestones for mining, crafting, exploring every biome, and defeating creatures. Unlocks show a toast and collect on the pause screen, saved per world. Off stops tracking; milestones already earned stay saved.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
+                <span class="world-category-title">Exploration</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-exploration-options">1 / 1 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-exploration-options">
+                <label class="world-option">
+                  <input id="world-navigation-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Navigation Tools</strong>
+                    <small>Selecting a compass shows a heading needle toward world spawn; selecting a map shows a live surface minimap around you. Off hides both HUD tools; the items themselves remain in the world.</small>
                   </span>
                 </label>
               </div>

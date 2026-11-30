@@ -501,5 +501,43 @@ export function createDefaultItemSpritePainterRegistry(): ItemSpritePainterRegis
     const { drawArmor } = createDrawingHelpers(px);
       drawArmor('boots', 'gold');
   });
+  registry.register(ItemId.Compass, (px, _itemId) => {
+    // Bezel ring
+    for (let y = 1; y <= 14; y++) {
+      for (let x = 1; x <= 14; x++) {
+        const dx = x - 7.5;
+        const dy = y - 7.5;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        if (r > 6.4) continue;
+        if (r > 5.2) px(x, y, [148, 152, 160, 255]);
+        else px(x, y, [236, 238, 240, 255]);
+      }
+    }
+    // Needle: red half toward the upper-left, white half toward the lower-right
+    for (let i = 0; i <= 4; i++) {
+      px(7 - i, 7 - i, [214, 64, 64, 255]);
+      px(8 + i, 8 + i, [240, 244, 248, 255]);
+    }
+    px(7, 7, [40, 44, 52, 255]);
+    px(8, 8, [40, 44, 52, 255]);
+    px(7, 8, [148, 152, 160, 255]);
+    px(8, 7, [148, 152, 160, 255]);
+  });
+  registry.register(ItemId.Map, (px, _itemId) => {
+    // Sheet with a darker border
+    for (let y = 1; y <= 14; y++) {
+      for (let x = 1; x <= 14; x++) {
+        const border = x === 1 || x === 14 || y === 1 || y === 14;
+        px(x, y, border ? [146, 116, 74, 255] : [226, 210, 168, 255]);
+      }
+    }
+    // Terrain patches and a route line
+    for (let x = 3; x <= 6; x++) for (let y = 3; y <= 5; y++) px(x, y, [122, 158, 104, 255]);
+    for (let x = 9; x <= 12; x++) for (let y = 9; y <= 12; y++) px(x, y, [116, 168, 196, 255]);
+    for (let i = 0; i <= 7; i++) px(4 + i, 11 - i, i % 2 === 0 ? [196, 92, 74, 255] : [176, 80, 64, 255]);
+    px(4, 3, [60, 64, 72, 255]);
+    px(5, 3, [60, 64, 72, 255]);
+    px(4, 4, [60, 64, 72, 255]);
+  });
   return registry;
 }

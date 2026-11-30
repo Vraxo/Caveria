@@ -248,5 +248,13 @@ export const MATERIAL_ITEM_DEFINITIONS: ItemCatalog = {
     id: ItemId.CookedRabbit, name: 'Cooked Rabbit', maxStack: 64, placeBlockId: null,
     toolCategory: 'none', toolTier: 0, miningSpeed: 1, nutrition: 7, saturation: 6,
   },
+  [ItemId.Compass]: {
+    id: ItemId.Compass, name: 'Compass', maxStack: 1, placeBlockId: null,
+    toolCategory: 'none', toolTier: 0, miningSpeed: 1.0,
+  },
+  [ItemId.Map]: {
+    id: ItemId.Map, name: 'Map', maxStack: 1, placeBlockId: null,
+    toolCategory: 'none', toolTier: 0, miningSpeed: 1.0,
+  },
 
 };

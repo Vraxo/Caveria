@@ -12,6 +12,7 @@ import { ChestManager } from '../gameplay/ChestManager';
 import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRegistry';
 import { drainStacks } from '../gameplay/DeathLoot';
 import type { AdvancementTracker } from '../progression/AdvancementTracker';
+import type { NavigationHud } from '../navigation/NavigationHud';
 import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
 import type { FishingManager } from '../gameplay/FishingManager';
@@ -142,6 +143,7 @@ export class Game {
   private readonly advancementsEnabled: boolean;
   private advancementTracker: AdvancementTracker | null = null;
   private advancementBiomeElapsed = 0;
+  private navigationHud: NavigationHud | null = null;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedAdvancements: string[];
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
@@ -567,6 +569,9 @@ export class Game {
       : Promise.resolve(null);
     // Structures are stamped during generation, so the placer must be attached before the
     // first chunk is built in `initializeWorld`; workers load their own copy from this flag.
+    const navigationModulePromise = isMechanicEnabled(this.featureProfile, 'navigation')
+      ? import('../navigation/NavigationHud')
+      : Promise.resolve(null);
     const progressionModulesPromise = this.advancementsEnabled
       ? Promise.all([
           import('../progression/Advancements'),
@@ -663,6 +668,7 @@ export class Game {
       farmingModule,
       bedsModule,
       structuresModules,
+      navigationModule,
       progressionModules,
       desertWildlifeBehaviors,
       surfaceWildlifeBehaviors,
@@ -675,6 +681,7 @@ export class Game {
       farmingModulePromise,
       bedsModulePromise,
       structuresModulePromise,
+      navigationModulePromise,
       progressionModulesPromise,
       desertWildlifePackPromise,
       surfaceWildlifePackPromise,
@@ -768,6 +775,15 @@ export class Game {
         (x, y, z, stack) => this.drops.spawnDrop(x, y, z, stack),
         () => this.temperature?.recoverAfterSleep()
       );
+    }
+
+    if (navigationModule) {
+      this.navigationHud = new navigationModule.NavigationHud({
+        world: this.world,
+        player: this.player,
+        hotbar: this.hotbar,
+        getSpawn: () => this.initialSpawnPos,
+      });
     }
 
     if (progressionModules) {
@@ -1508,6 +1524,7 @@ export class Game {
       this.seedLabel,
       this.creativeMode
     );
+    this.navigationHud?.update(dt);
   }
 
   private toggleCreativeMode(): void {
