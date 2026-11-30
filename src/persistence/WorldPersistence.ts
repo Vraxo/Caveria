@@ -82,6 +82,8 @@ export interface CaveriaSaveData {
   worldEdits: SerializedVoxelEdit[];
   /** Unlocked advancement IDs; unknown strings are preserved for forward compatibility. */
   advancements: string[];
+  /** Player-placed navigation waypoint `[x, y, z]`, or null when unset. */
+  waypoint: [number, number, number] | null;
 }
 
 /** Versioned multi-world local storage. Terrain is regenerated; only metadata and edits are stored. */
@@ -399,6 +401,18 @@ export class WorldPersistence {
       }
     }
 
+    let waypoint: [number, number, number] | null = null;
+    if (Array.isArray(raw.waypoint) && raw.waypoint.length === 3) {
+      const [wx, wy, wz] = raw.waypoint.map((value) => finite(value, Number.NaN));
+      if ([wx, wy, wz].every((value) => Number.isFinite(value))) {
+        waypoint = [
+          Math.max(-1_000_000, Math.min(1_000_000, wx)),
+          Math.max(-64, Math.min(CHUNK_HEIGHT + 64, wy)),
+          Math.max(-1_000_000, Math.min(1_000_000, wz)),
+        ];
+      }
+    }
+
     return {
       version: SAVE_VERSION,
       worldId: this.worldId,
@@ -448,6 +462,7 @@ export class WorldPersistence {
       mobs,
       worldEdits,
       advancements,
+      waypoint,
     };
   }
 }

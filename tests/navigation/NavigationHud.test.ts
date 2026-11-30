@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  compassTarget,
   minimapColorForBlock,
   normalizeAngle,
   relativeBearing,
@@ -39,6 +40,17 @@ describe('compass bearing math', () => {
     // Facing north-east (yaw = −π/4), a north target sits slightly left.
     const bearing = relativeBearing(0, 0, 0, -10, -Math.PI / 4);
     expect(bearing).toBeCloseTo(-Math.PI / 4, 10);
+  });
+});
+
+describe('compass target selection', () => {
+  it('points at world spawn when no waypoint is set', () => {
+    expect(compassTarget(null, { x: 10, z: -20 })).toEqual({ x: 10, z: -20, label: 'Spawn' });
+  });
+
+  it('prefers the waypoint and relabels the needle when one is set', () => {
+    expect(compassTarget([5, 40, 9], { x: 10, z: -20 }))
+      .toEqual({ x: 5, z: 9, label: 'Waypoint' });
   });
 });
 

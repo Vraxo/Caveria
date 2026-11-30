@@ -323,5 +323,11 @@ export const SURVIVAL_RECIPES: ReadonlyArray<CraftingRecipe> = [
     outputId: ItemId.Map,
     outputCount: 1,
   },
+  {
+    name: 'Waypoint Beacon',
+    pattern: [[ItemId.GlowCrystal], [S]],
+    outputId: ItemId.WaypointBeacon,
+    outputCount: 1,
+  },
 
 ];

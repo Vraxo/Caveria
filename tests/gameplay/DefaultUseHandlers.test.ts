@@ -21,6 +21,7 @@ describe('optional use handlers', () => {
       consumables: {} as never,
       blockUse: {} as never,
       onUseFarm: () => 'none',
+      onSetWaypoint: () => false,
     });
     const context: UseInteractionContext = {
       creativeMode: false,
@@ -58,6 +59,7 @@ describe('optional use handlers', () => {
       consumables: { consumeDirect: vi.fn(() => null) } as never,
       blockUse: {} as never,
       onUseFarm: () => 'none',
+      onSetWaypoint: () => false,
     });
     const context: UseInteractionContext = {
       creativeMode: false,
@@ -88,6 +90,7 @@ describe('optional use handlers', () => {
       consumables: { consumeDirect: vi.fn(() => null) } as never,
       blockUse: { execute: vi.fn(() => false) } as never,
       onUseFarm: useFarm,
+      onSetWaypoint: () => false,
     });
     const context: UseInteractionContext = {
       creativeMode: false,
