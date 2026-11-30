@@ -33,6 +33,7 @@ const GAME_SAVE_SNAPSHOT_FIELDS = {
   mobs: true,
   worldEdits: true,
   advancements: true,
+  waypoint: true,
 } satisfies Record<keyof GameSaveSnapshot, true>;
 
 export const GAME_SAVE_SNAPSHOT_KEYS = Object.keys(

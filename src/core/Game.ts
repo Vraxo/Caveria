@@ -146,6 +146,7 @@ export class Game {
   private navigationHud: NavigationHud | null = null;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedAdvancements: string[];
+  private readonly savedWaypoint: [number, number, number] | null;
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
   private readonly savedBedSnapshots: BedSnapshot[];
   private savedRespawnBed: [number, number, number] | null;
@@ -251,6 +252,7 @@ export class Game {
     );
     this.savedMobSnapshots = savedGame?.mobs ?? [];
     this.savedAdvancements = [...(savedGame?.advancements ?? [])];
+    this.savedWaypoint = savedGame?.waypoint ? [...savedGame.waypoint] : null;
     this.savedFarmSnapshots = savedGame?.farms ?? [];
     this.savedBedSnapshots = (savedGame?.beds ?? []).map((bed) => ({ ...bed }));
     this.savedRespawnBed = savedGame?.respawnBed ? [...savedGame.respawnBed] : null;
@@ -423,6 +425,12 @@ export class Game {
       consumables,
       blockUse: blockBehaviors.use,
       onUseFarm: (x, y, z, held) => this.farms?.use(x, y, z, held) ?? 'none',
+      onSetWaypoint: () => {
+        if (!this.navigationHud) return false;
+        const { x, y, z } = this.player.position;
+        this.navigationHud.setWaypoint([x, y, z]);
+        return true;
+      },
     });
     this.interactions = new BlockInteractionController({
       scene: this.scene,
@@ -779,10 +787,12 @@ export class Game {
 
     if (navigationModule) {
       this.navigationHud = new navigationModule.NavigationHud({
+        scene: this.scene,
         world: this.world,
         player: this.player,
         hotbar: this.hotbar,
         getSpawn: () => this.initialSpawnPos,
+        initialWaypoint: this.savedWaypoint,
       });
     }
 
@@ -1004,6 +1014,23 @@ export class Game {
       this.features.register({
         id: 'advancements-disabled-state',
         snapshot: () => ({ advancements: [...this.savedAdvancements] }),
+      });
+    }
+
+    if (isMechanicEnabled(this.featureProfile, 'navigation')) {
+      this.features.register({
+        id: 'navigation-waypoint',
+        snapshot: () => ({
+          waypoint: this.navigationHud?.waypointSnapshot()
+            ?? (this.savedWaypoint ? [...this.savedWaypoint] : null),
+        }),
+      });
+    } else {
+      this.features.register({
+        id: 'navigation-waypoint-disabled-state',
+        snapshot: () => ({
+          waypoint: this.savedWaypoint ? [...this.savedWaypoint] : null,
+        }),
       });
     }
 

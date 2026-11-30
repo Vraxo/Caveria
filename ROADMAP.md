@@ -55,12 +55,16 @@ Possible follow-ups: statistics counters (blocks mined, distance walked), per-sp
 kill advancements, furnace smelting counting as crafting, and a dedicated
 advancements screen instead of the pause-menu list.
 
-### P4 — Navigation and exploration UX
+### P4 — Navigation and exploration UX (shipped)
 
-- **Map/compass/cartography**: item-based minimap or held map, plus a compass that
-  points at spawn or a lodestone-style anchor. Depends on structures for interesting
-  destinations, so it follows P1.
-- **Waypoint/beacon marker**: low-cost player-placed marker visible at distance.
+Implemented as the `navigation` world mechanic (profile v18): a compass with a
+heading needle (spawn, retargeting to the waypoint), a held-map surface minimap with
+spawn/waypoint markers, and a reusable waypoint beacon whose amber beam is visible at
+distance — items and recipes are ordinary content, HUD and beam load dynamically only
+while the mechanic is on, and the waypoint persists per world (dormant while off), all
+documented in `src/features/README.md`. Possible follow-ups: structure icons on the
+minimap (seed-derived, generation-gated), a lodestone-style anchor block that
+rebinds the compass, held-map "parchment" fog-of-war, and multiple named waypoints.
 
 ### P5 — Deeper survival systems (later)
 

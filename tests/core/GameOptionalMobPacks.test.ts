@@ -38,6 +38,10 @@ vi.mock('../../src/navigation/NavigationHud', () => ({
       featureMocks.navigationConstructions(...args);
     }
     public update(): void {}
+    public setWaypoint(): void {}
+    public waypointSnapshot(): [number, number, number] | null {
+      return null;
+    }
   },
 }));
 

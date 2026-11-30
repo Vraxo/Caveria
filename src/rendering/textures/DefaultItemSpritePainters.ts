@@ -539,5 +539,25 @@ export function createDefaultItemSpritePainterRegistry(): ItemSpritePainterRegis
     px(5, 3, [60, 64, 72, 255]);
     px(4, 4, [60, 64, 72, 255]);
   });
+  registry.register(ItemId.WaypointBeacon, (px, _itemId) => {
+    // Stake
+    for (let y = 8; y <= 14; y++) {
+      px(7, y, [146, 108, 62, 255]);
+      px(8, y, [104, 74, 40, 255]);
+    }
+    // Crystal beacon head
+    const crystal: RGBA = [96, 214, 226, 255];
+    const crystalHi: RGBA = [215, 252, 255, 255];
+    const crystalEdge: RGBA = [38, 138, 168, 255];
+    for (let y = 2; y <= 7; y++) {
+      const half = y <= 4 ? y - 1 : 8 - y;
+      for (let x = 8 - half; x <= 7 + half; x++) {
+        px(x, y, x === 8 - half || x === 7 + half || y === 2 || y === 7
+          ? crystalEdge
+          : (x + y) % 2 === 0 ? crystalHi : crystal);
+      }
+    }
+    px(7, 4, crystalHi);
+  });
   return registry;
 }

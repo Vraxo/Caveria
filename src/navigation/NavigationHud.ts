@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { BlockId } from '../content/BlockId';
 import { ItemId } from '../items/ItemTypes';
 import type { Player } from '../player/Player';
@@ -33,6 +34,18 @@ export function relativeBearing(
   const dz = targetZ - playerZ;
   const targetWorldAngle = Math.atan2(-dx, -dz);
   return normalizeAngle(yaw - targetWorldAngle);
+}
+
+/**
+ * Where the compass points: the player's waypoint when one is set, otherwise
+ * world spawn. The label follows the same choice.
+ */
+export function compassTarget(
+  waypoint: readonly [number, number, number] | null,
+  spawn: { x: number; z: number }
+): { x: number; z: number; label: string } {
+  if (waypoint) return { x: waypoint[0], z: waypoint[2], label: 'Waypoint' };
+  return { x: spawn.x, z: spawn.z, label: 'Spawn' };
 }
 
 export type Rgb = readonly [number, number, number];
@@ -105,28 +118,98 @@ const REFRESH_INTERVAL_SECONDS = 1.5;
 const REFRESH_MOVE_BLOCKS = 4;
 
 export interface NavigationHudDeps {
+  scene: THREE.Scene;
   world: World;
   player: Player;
   hotbar: Hotbar;
   getSpawn: () => { x: number; z: number };
+  /** Restored per-world waypoint, if any; drives the beacon beam on construction. */
+  initialWaypoint?: readonly [number, number, number] | null;
 }
 
 export class NavigationHud {
   private readonly needleEl: HTMLElement;
   private readonly compassHudEl: HTMLElement;
+  private readonly labelEl: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private terrainData: ImageData | null = null;
   private originX = 0;
   private originZ = 0;
   private refreshElapsed = REFRESH_INTERVAL_SECONDS;
+  private waypoint: [number, number, number] | null = null;
+  private beacon: THREE.Group | null = null;
 
   public constructor(private readonly deps: NavigationHudDeps) {
     this.compassHudEl = document.getElementById('compass-hud')!;
     this.needleEl = document.getElementById('compass-needle')!;
+    this.labelEl = document.getElementById('compass-label')!;
     this.canvas = document.getElementById('minimap-canvas') as HTMLCanvasElement;
     this.context = this.canvas.getContext('2d')!;
     this.context.imageSmoothingEnabled = false;
+    if (deps.initialWaypoint) this.setWaypoint(deps.initialWaypoint);
+  }
+
+  /** Moves the waypoint (player-placed beacon) and rebuilds the visible beam. */
+  public setWaypoint(position: readonly [number, number, number]): void {
+    this.waypoint = [position[0], position[1], position[2]];
+    this.rebuildBeacon();
+  }
+
+  /** Clears the waypoint and its beam (not currently exposed in UI; kept for symmetry). */
+  public clearWaypoint(): void {
+    this.waypoint = null;
+    this.rebuildBeacon();
+  }
+
+  /** The waypoint for save snapshots; null when unset. */
+  public waypointSnapshot(): [number, number, number] | null {
+    return this.waypoint ? [...this.waypoint] : null;
+  }
+
+  private rebuildBeacon(): void {
+    if (this.beacon) {
+      this.deps.scene.remove(this.beacon);
+      this.beacon.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          (child.material as THREE.Material).dispose();
+        }
+      });
+      this.beacon = null;
+    }
+    if (!this.waypoint) return;
+
+    const group = new THREE.Group();
+    const column = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 40, 6, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xffc857,
+        transparent: true,
+        opacity: 0.4,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      })
+    );
+    column.position.y = 20;
+    column.renderOrder = 30;
+    const cap = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.55),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd97a,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    cap.position.y = 40.4;
+    cap.renderOrder = 31;
+    group.add(column, cap);
+    group.position.set(this.waypoint[0], this.waypoint[1], this.waypoint[2]);
+    this.deps.scene.add(group);
+    this.beacon = group;
   }
 
   public update(dt: number): void {
@@ -149,15 +232,18 @@ export class NavigationHud {
 
   private updateNeedle(): void {
     const { player } = this.deps;
-    const spawn = this.deps.getSpawn();
+    const target = compassTarget(this.waypoint, this.deps.getSpawn());
     const bearing = relativeBearing(
       player.position.x,
       player.position.z,
-      spawn.x,
-      spawn.z,
+      target.x,
+      target.z,
       player.yaw
     );
     this.needleEl.style.transform = `rotate(${(bearing * 180) / Math.PI}deg)`;
+    if (this.labelEl.textContent !== target.label) {
+      this.labelEl.textContent = target.label;
+    }
   }
 
   private refreshTerrain(dt: number): void {
@@ -223,6 +309,23 @@ export class NavigationHud {
       context.strokeStyle = 'rgba(12, 14, 18, 0.9)';
       context.lineWidth = 1;
       context.stroke();
+    }
+
+    // Waypoint beacon marker (amber diamond), clamped to the edge when off-map.
+    if (this.waypoint) {
+      const raw = toPixel(this.waypoint[0], this.waypoint[2]);
+      const edgeX = Math.max(6, Math.min(CANVAS_SIZE - 6, raw.x));
+      const edgeY = Math.max(6, Math.min(CANVAS_SIZE - 6, raw.y));
+      const clamped = edgeX !== raw.x || edgeY !== raw.y;
+      context.save();
+      context.translate(edgeX, edgeY);
+      context.rotate(Math.PI / 4);
+      context.fillStyle = clamped ? 'rgba(255, 200, 87, 0.55)' : '#ffc857';
+      context.strokeStyle = 'rgba(12, 14, 18, 0.9)';
+      context.lineWidth = 1;
+      context.fillRect(-4, -4, 8, 8);
+      context.strokeRect(-4, -4, 8, 8);
+      context.restore();
     }
 
     // Player arrow at the current position, rotated by yaw.

@@ -117,6 +117,7 @@ export enum ItemId {
   // Navigation
   Compass = 197,
   Map = 198,
+  WaypointBeacon = 199,
 }
 
 export type ArmorSlot = 'helmet' | 'chestplate' | 'leggings' | 'boots';

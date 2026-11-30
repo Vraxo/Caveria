@@ -256,5 +256,9 @@ export const MATERIAL_ITEM_DEFINITIONS: ItemCatalog = {
     id: ItemId.Map, name: 'Map', maxStack: 1, placeBlockId: null,
     toolCategory: 'none', toolTier: 0, miningSpeed: 1.0,
   },
+  [ItemId.WaypointBeacon]: {
+    id: ItemId.WaypointBeacon, name: 'Waypoint Beacon', maxStack: 1, placeBlockId: null,
+    toolCategory: 'none', toolTier: 0, miningSpeed: 1.0,
+  },
 
 };

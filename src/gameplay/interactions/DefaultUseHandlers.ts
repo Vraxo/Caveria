@@ -20,6 +20,8 @@ interface DefaultUseHandlerDependencies {
   consumables: ConsumableActionRegistry;
   blockUse: BlockUseBehaviorRegistry;
   onUseFarm: (x: number, y: number, z: number, held: ItemId | null) => FarmUseResult;
+  /** Moves the navigation waypoint to the player's feet; false when navigation is off. */
+  onSetWaypoint: () => boolean;
 }
 
 export function createDefaultUseRegistry(
@@ -57,6 +59,12 @@ export function createDefaultUseRegistry(
       animation: 'place',
       worldDrop,
     };
+  });
+
+  registry.register((context) => {
+    if (context.held?.id !== ItemId.WaypointBeacon) return null;
+    if (!deps.onSetWaypoint()) return null;
+    return { animation: 'place' };
   });
 
   registry.register((context) => {
