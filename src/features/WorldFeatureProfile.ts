@@ -9,7 +9,7 @@ import {
   type SurfaceBiome,
 } from '../Biomes/BiomeTypes';
 
-export const WORLD_FEATURE_PROFILE_VERSION = 20 as const;
+export const WORLD_FEATURE_PROFILE_VERSION = 21 as const;
 
 export const MOB_PACK_IDS = [
   'desert-wildlife',
@@ -25,6 +25,7 @@ export const MECHANIC_IDS = [
   'navigation',
   'trading',
   'enchanting',
+  'bosses',
 ] as const;
 export type MechanicId = typeof MECHANIC_IDS[number];
 
@@ -50,6 +51,7 @@ const V16_MECHANIC_IDS = [...V15_MECHANIC_IDS, 'keep-inventory'] as const;
 const V17_MECHANIC_IDS = [...V16_MECHANIC_IDS, 'advancements'] as const;
 const V18_MECHANIC_IDS = [...V17_MECHANIC_IDS, 'navigation'] as const;
 const V19_MECHANIC_IDS = [...V18_MECHANIC_IDS, 'trading'] as const;
+const V20_MECHANIC_IDS = [...V19_MECHANIC_IDS, 'enchanting'] as const;
 const PRE_V12_MOB_PACK_IDS = ['desert-wildlife'] as const;
 const NEW_MOB_PACK_IDS = ['surface-wildlife', 'cavern-creatures'] as const;
 
@@ -417,6 +419,22 @@ export function normalizeWorldFeatureProfile(value: unknown): WorldFeatureProfil
     );
   }
 
+  // Profile v20 added enchanting; preserve those choices and enable bosses by default.
+  if (
+    profile.version === 20
+    && Array.isArray(profile.enabledMobPacks)
+    && Array.isArray(profile.enabledMechanics)
+    && Array.isArray(profile.enabledSurfaceBiomes)
+    && Array.isArray(profile.enabledCavernBiomes)
+  ) {
+    return createProfile(
+      filterIds(profile.enabledMobPacks, MOB_PACK_IDS),
+      migrateMechanics(profile.enabledMechanics, V20_MECHANIC_IDS),
+      profile.enabledSurfaceBiomes,
+      profile.enabledCavernBiomes
+    );
+  }
+
   if (
     profile.version !== WORLD_FEATURE_PROFILE_VERSION
     || !Array.isArray(profile.enabledMobPacks)
@@ -585,6 +603,14 @@ export function parseWorldFeatureProfile(params: URLSearchParams): WorldFeatureP
     return createProfile(
       filterIds(parsedMobPacks, MOB_PACK_IDS),
       migratedMechanics(V19_MECHANIC_IDS),
+      surfaceBiomes,
+      cavernBiomes
+    );
+  }
+  if (version === 20) {
+    return createProfile(
+      filterIds(parsedMobPacks, MOB_PACK_IDS),
+      migratedMechanics(V20_MECHANIC_IDS),
       surfaceBiomes,
       cavernBiomes
     );

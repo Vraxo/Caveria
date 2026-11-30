@@ -705,6 +705,21 @@ export class Game {
             ) as MobSpeciesBehavior<any, any>
           )
         : Promise.resolve(null);
+    const vaultSentinelPromise: Promise<MobSpeciesBehavior<any, any> | null> =
+      isMechanicEnabled(this.featureProfile, 'bosses')
+        ? import('../bosses/VaultSentinelSpecies').then((sentinelModule) =>
+            new sentinelModule.VaultSentinelSpecies(
+              this.scene,
+              this.world,
+              this.player,
+              this.vitals,
+              this.drops,
+              this.particles,
+              this.audio,
+              () => this.structurePlacer
+            ) as MobSpeciesBehavior<any, any>
+          )
+        : Promise.resolve(null);
     const [
       temperatureModule,
       waterSurvivalModule,
@@ -719,6 +734,7 @@ export class Game {
       surfaceWildlifeBehaviors,
       cavernCreatureBehaviors,
       wandererBehavior,
+      vaultSentinelBehavior,
     ] = await Promise.all([
       temperatureModulePromise,
       waterSurvivalModulePromise,
@@ -733,6 +749,7 @@ export class Game {
       surfaceWildlifePackPromise,
       cavernCreaturesPackPromise,
       wandererBehaviorPromise,
+      vaultSentinelPromise,
     ]);
 
     if (structuresModules) {
@@ -757,6 +774,9 @@ export class Game {
     }
     if (wandererBehavior) {
       this.mobs.register(wandererBehavior as MobSpeciesBehavior<any, any>);
+    }
+    if (vaultSentinelBehavior) {
+      this.mobs.register(vaultSentinelBehavior as MobSpeciesBehavior<any, any>);
     }
 
     if (weatherModule) {

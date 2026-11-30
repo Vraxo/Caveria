@@ -42,6 +42,13 @@ export const MOB_LOOT_TABLES: Readonly<Record<string, ReadonlyArray<MobLootEntry
     { item: ItemId.CaveBerries, chance: 0.85, minimum: 1, maximum: 2, maximumChance: 0.4 },
     { item: ItemId.WovenFiber, chance: 0.5, minimum: 1, maximum: 1 },
   ],
+  // Dedicated boss loot tier: guaranteed gold plus premium crafting materials.
+  'vault-sentinel': [
+    { item: ItemId.GoldIngot, chance: 1, minimum: 2, maximum: 4, maximumChance: 0.6 },
+    { item: ItemId.AmethystShard, chance: 0.85, minimum: 1, maximum: 3, maximumChance: 0.5 },
+    { item: ItemId.CrystalShard, chance: 0.6, minimum: 2, maximum: 4, maximumChance: 0.5 },
+    { item: ItemId.HealingPoultice, chance: 0.5, minimum: 1, maximum: 2, maximumChance: 0.4 },
+  ],
 };
 
 export function rollMobLoot(tableId: string, random: () => number = Math.random): ItemStack[] {

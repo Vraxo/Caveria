@@ -129,4 +129,18 @@ export class CreatureSoundEffects {
   public playWandererDeath(): void {
     this.synth.tone({ type: 'triangle', freq: 340, freqEnd: 120, duration: 0.4, gain: 0.035, attack: 0.01 });
   }
+
+  public playVaultSentinelRoar(): void {
+    this.synth.noiseBurst({ duration: 0.5, filterType: 'lowpass', freq: 420, freqEnd: 90, gain: 0.08, attack: 0.04 });
+    this.synth.tone({ type: 'sawtooth', freq: 92, freqEnd: 54, duration: 0.55, gain: 0.05, attack: 0.03 });
+  }
+
+  public playVaultSentinelHit(): void {
+    this.synth.noiseBurst({ duration: 0.16, filterType: 'bandpass', freq: 340, freqEnd: 160, gain: 0.07, attack: 0.004 });
+  }
+
+  public playVaultSentinelDeath(): void {
+    this.synth.tone({ type: 'sawtooth', freq: 140, freqEnd: 48, duration: 0.7, gain: 0.05, attack: 0.02 });
+    this.synth.noiseBurst({ duration: 0.55, filterType: 'lowpass', freq: 380, freqEnd: 70, gain: 0.05, attack: 0.02 });
+  }
 }

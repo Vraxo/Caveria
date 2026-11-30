@@ -12,6 +12,7 @@ export const LIZARD_ID = 'lizard';
 export const VULTURE_ID = 'vulture';
 export const POLAR_BEAR_ID = 'polar-bear';
 export const WANDERER_ID = 'wanderer';
+export const VAULT_SENTINEL_ID = 'vault-sentinel';
 
 export interface MobDefinition {
   id: MobSpeciesId;
@@ -170,5 +171,17 @@ export const MOB_DEFINITIONS: Readonly<Record<string, MobDefinition>> = {
     despawnDistance: 130,
     spawnDelay: { minimum: 9, variance: 9 },
     lootTable: 'wanderer',
+  },
+  [VAULT_SENTINEL_ID]: {
+    id: VAULT_SENTINEL_ID,
+    name: 'Vault Sentinel',
+    tags: ['hostile', 'underground', 'blocks-sleep'],
+    maxHealth: 40,
+    radius: 0.8,
+    height: 1.6,
+    maxPopulation: 1,
+    despawnDistance: 55,
+    spawnDelay: { minimum: 6, variance: 6 },
+    lootTable: 'vault-sentinel',
   },
 };

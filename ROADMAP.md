@@ -66,12 +66,17 @@ documented in `src/features/README.md`. Possible follow-ups: structure icons on 
 minimap (seed-derived, generation-gated), a lodestone-style anchor block that
 rebinds the compass, held-map "parchment" fog-of-war, and multiple named waypoints.
 
-### P5 — Deeper survival systems (later)
+### P5 — Deeper survival systems (shipped)
 
-- **Trading/NPC settlements**: villagers or wanderers with typed trade tables;
-  depends on P1 structures for placement.
-- **Enchanting/upgrade layer**: uses existing tool tiers and durability as input.
-- **Boss/rare encounters**: a structured-dungeon payoff mob with its own loot tier.
+All three landed as per-world mechanics (profiles v19–v21, on by default): the
+`trading` wanderer NPC with typed trade tables anchored to surface ruins, the
+`enchanting` table layer that takes tool tiers and durability as repair/upgrade/enchant
+inputs (per-stack enchantments sanitized on load), and the `bosses` Vault Sentinel — a
+rare hostile that waits inside buried vaults and pays out its own loot tier. All three
+documented in `src/features/README.md`; the two NPC-style systems depend on P1
+structures for placement. Possible follow-ups: stock limits and haggling for trades,
+enchantment levels and a grindstone-style remover, multi-boss vault variants with
+guards, and structure icons showing vault/ruin sites on the P4 minimap.
 
 ## Explicit non-goals (for now)
 
