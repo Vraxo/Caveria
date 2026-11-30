@@ -51,6 +51,9 @@ import {
 } from '../rendering/textures/TexturePacks';
 import { readSettings, updateSettings } from '../settings/GameSettings';
 import { loadMobPackIfEnabled } from '../features/OptionalMobPackLoader';
+// Type-only: the perf harness is dynamically imported only when `?perfCapture` is set.
+import type { FrameCapture, PerfReport, PerfReportContext } from '../perf/FrameCapture';
+import type { ScriptedCapture, ScriptedPhase } from '../perf/ScriptedCapture';
 import {
   isMechanicEnabled,
   parseWorldFeatureProfile,
@@ -77,6 +80,10 @@ import { GameFeatureRegistry } from './GameFeatureRegistry';
 import { Input, isTouchDevice } from './Input';
 
 const INITIAL_SKY_COLOR = 0x7ec4f8;
+/** Scripted perf-capture sprint speed (blocks/s) and block-edit burst interval (seconds). */
+const PERF_SPRINT_SPEED = 14;
+const PERF_EDIT_INTERVAL = 0.1;
+const PERF_DEFAULT_PHASE_SECONDS = 6;
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -142,6 +149,19 @@ export class Game {
   private lastTime = performance.now();
   private creativeMode = false;
 
+  // Browser perf harness (`?perfCapture`); loaded dynamically and inactive by default.
+  private readonly perfMode: 'off' | 'manual' | 'scripted';
+  private readonly perfPhaseSeconds: number;
+  private perfCapture: FrameCapture | null = null;
+  private perfScripted: ScriptedCapture | null = null;
+  private perfFinalized = false;
+  private perfResolveReport: ((report: PerfReport) => void) | null = null;
+  private perfReportPromise: Promise<PerfReport> | null = null;
+  private perfPrevFlyMode = false;
+  private perfEditTimer = 0;
+  private perfEditTarget: { x: number; y: number; z: number; original: BlockId } | null = null;
+  private perfInventoryOpened = false;
+
   constructor(
     canvas: HTMLCanvasElement,
     loadedTiles?: ReadonlyMap<TileIndex, HTMLCanvasElement>,
@@ -182,6 +202,22 @@ export class Game {
     const worldName = params.get('name')?.trim() || (rawSeed === 'caveria' ? 'Caveria World' : rawSeed);
     const requestedBiomeSize = parseBiomeSize(params.get('biomeSize'));
     const requestedFeatureProfile = parseWorldFeatureProfile(params);
+    // Dev/machine flag, not a world option: `?perfCapture=manual` records until F8;
+    // `?perfCapture=scripted[:seconds]` runs the fixed phase list after entering a world.
+    const perfCaptureRaw = params.get('perfCapture');
+    this.perfMode = perfCaptureRaw === null || perfCaptureRaw === ''
+      ? 'off'
+      : perfCaptureRaw === 'scripted' || perfCaptureRaw.startsWith('scripted:')
+        ? 'scripted'
+        : 'manual';
+    const perfSecondsMatch = /^scripted:(\d+(?:\.\d+)?)$/.exec(perfCaptureRaw ?? '');
+    this.perfPhaseSeconds = Math.min(
+      60,
+      Math.max(
+        2,
+        perfSecondsMatch ? Number(perfSecondsMatch[1]) : PERF_DEFAULT_PHASE_SECONDS
+      )
+    );
     this.seedLabel = rawSeed;
     const numericSeed = hashString(rawSeed);
     this.persistence = new GamePersistenceController(
@@ -721,6 +757,7 @@ export class Game {
   ): Promise<void> {
     onProgress?.(0, 'Initializing gameplay systems...');
     await this.initializeOptionalFeatures();
+    await this.initializePerfCapture();
     onProgress?.(0.04, 'Preparing initial spawn area...');
     await this.world.generateInitialAreaAsync(
       this.initialSpawnPos.x,
@@ -733,6 +770,143 @@ export class Game {
     this.atmosphere.update();
     this.renderer.render(this.scene, this.camera);
     onProgress?.(1, 'Ready');
+  }
+
+  /**
+   * Loads the URL-gated frame-capture harness (`?perfCapture`) before the loading screen hides.
+   * This is a development tool, not a world feature: it is absent from normal sessions entirely.
+   */
+  private async initializePerfCapture(): Promise<void> {
+    if (this.perfMode === 'off') return;
+    const [captureModule, scriptedModule] = await Promise.all([
+      import('../perf/FrameCapture'),
+      import('../perf/ScriptedCapture'),
+    ]);
+    const capture = new captureModule.FrameCapture({
+      mode: this.perfMode,
+      heapSampler: captureModule.defaultHeapSampler,
+    });
+    this.perfCapture = capture;
+
+    this.perfReportPromise = new Promise<PerfReport>((resolve) => {
+      this.perfResolveReport = resolve;
+    });
+
+    if (this.perfMode === 'scripted') {
+      this.perfScripted = new scriptedModule.ScriptedCapture(this.perfPhaseSeconds, {
+        onPhaseStart: (phase) => this.onScriptedPhaseStart(phase),
+        onPhaseTick: (phase, dt) => this.onScriptedPhaseTick(phase, dt),
+        onPhaseEnd: (phase) => this.onScriptedPhaseEnd(phase),
+        onComplete: () => this.finalizePerfReport(),
+      });
+    } else {
+      capture.startPhase('free-play');
+    }
+
+    window.__caveriaPerf = {
+      report: null,
+      whenDone: this.perfReportPromise,
+      markPhase: (name) => this.perfCapture?.startPhase(name),
+    };
+    console.info(
+      `[Caveria] perf capture enabled (${this.perfMode}). `
+      + `${this.perfMode === 'scripted' ? 'Enter a world to run the scripted phases.' : 'Press F8 to finish and print the report.'}`
+    );
+  }
+
+  private finalizePerfReport(): void {
+    if (!this.perfCapture || this.perfFinalized) return;
+    this.perfFinalized = true;
+    const report = this.perfCapture.finish(this.buildPerfContext());
+    if (window.__caveriaPerf) window.__caveriaPerf.report = report;
+    console.log('[Caveria] perf report');
+    console.log(JSON.stringify(report, null, 2));
+    this.perfResolveReport?.(report);
+  }
+
+  private buildPerfContext(): PerfReportContext {
+    return {
+      userAgent: navigator.userAgent,
+      devicePixelRatio: window.devicePixelRatio,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      renderDistance: this.world.renderDistance,
+      meshingOffThread: this.world.meshingOffThread,
+      chunkWorkersActive: this.world.workerPipelineActive,
+    };
+  }
+
+  private onScriptedPhaseStart(phase: ScriptedPhase): void {
+    this.perfCapture?.startPhase(phase);
+    if (phase === 'sprint') {
+      this.perfPrevFlyMode = this.player.flyMode;
+      this.player.flyMode = true;
+      this.player.velocity.set(0, 0, 0);
+    } else if (phase === 'block-edits') {
+      this.perfEditTimer = 0;
+      this.perfEditTarget = null;
+    } else if (phase === 'inventory-open') {
+      this.openInventoryScreen(2);
+      this.perfInventoryOpened = true;
+    }
+  }
+
+  private onScriptedPhaseTick(phase: ScriptedPhase, dt: number): void {
+    if (phase === 'sprint') {
+      // Position-based movement so chunk streaming stays the workload; terrain clipping is
+      // acceptable for a capture run (documented in bench/browser/README.md).
+      this.player.position.x += PERF_SPRINT_SPEED * dt;
+      return;
+    }
+    if (phase === 'block-edits') {
+      this.perfEditTimer += dt;
+      if (this.perfEditTimer < PERF_EDIT_INTERVAL) return;
+      this.perfEditTimer = 0;
+      this.runScriptedBlockEdit();
+    }
+  }
+
+  private onScriptedPhaseEnd(phase: ScriptedPhase): void {
+    if (phase === 'sprint') {
+      this.player.flyMode = this.perfPrevFlyMode;
+      this.player.velocity.set(0, 0, 0);
+    } else if (phase === 'block-edits') {
+      this.restoreScriptedEditTarget();
+    } else if (phase === 'inventory-open' && this.perfInventoryOpened) {
+      this.perfInventoryOpened = false;
+      if (this.inventoryModal.isOpen) this.closeInventoryAndResume();
+    }
+  }
+
+  /**
+   * Toggles one surface block between air and its original state so the phase exercises the
+   * lighting-flood and chunk-remesh paths a mining session hits, then restores it exactly.
+   */
+  private runScriptedBlockEdit(): void {
+    const x = Math.floor(this.player.position.x) + 2;
+    const z = Math.floor(this.player.position.z) + 2;
+    if (!this.perfEditTarget || this.perfEditTarget.x !== x || this.perfEditTarget.z !== z) {
+      const y = this.world.terrainGen.getSurfaceHeight(x, z);
+      const original = this.world.getBlock(x, y, z);
+      if (original === BlockId.Air) return;
+      this.perfEditTarget = { x, y, z, original };
+    }
+    const target = this.perfEditTarget;
+    const current = this.world.getBlock(target.x, target.y, target.z);
+    this.world.setBlock(
+      target.x,
+      target.y,
+      target.z,
+      current === BlockId.Air ? target.original : BlockId.Air
+    );
+  }
+
+  private restoreScriptedEditTarget(): void {
+    const target = this.perfEditTarget;
+    if (!target) return;
+    this.perfEditTarget = null;
+    if (this.world.getBlock(target.x, target.y, target.z) !== target.original) {
+      this.world.setBlock(target.x, target.y, target.z, target.original);
+    }
   }
 
   /** Switches the active texture pack live without reloading the world. */
@@ -1070,9 +1244,19 @@ export class Game {
     this.lastTime = now;
     const dt = Math.min(rawDt, 0.05);
 
+    // Scripted perf phases advance before the frame so their workload is measured by it.
+    if (this.perfScripted && !this.perfScripted.isDone && this.overlay.isInWorld) {
+      this.perfScripted.tick(dt);
+    }
+
+    const perfWorkStart = this.perfCapture ? performance.now() : 0;
     this.update(dt);
     this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
+
+    if (this.perfCapture && this.overlay.isInWorld) {
+      this.perfCapture.record(rawDt * 1000, performance.now() - perfWorkStart, now);
+    }
 
     requestAnimationFrame((next) => this.loop(next));
   }
@@ -1084,6 +1268,10 @@ export class Game {
 
     if (this.input.consumeKeyPress('F3')) {
       this.debugHud.toggle();
+    }
+
+    if (this.perfCapture && !this.perfFinalized && this.input.consumeKeyPress('F8')) {
+      this.finalizePerfReport();
     }
 
     // While on the main menu (not actively inside a world), pause world simulation

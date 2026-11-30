@@ -17,7 +17,7 @@
 ## Performance
 
 - Benchmarks are informational: no timing assertions, no CI pass/fail thresholds. See `bench/README.md`.
-- `npm run bench` covers CPU-side chunk generation, lighting, and meshing. Frame-time and heap claims still need a browser profile.
+- `npm run bench` covers CPU-side chunk generation, lighting, and meshing. Frame-time and heap claims need a real browser capture: use `?perfCapture=manual|scripted` (see `bench/browser/README.md`) and cite the run — captures are informational too, never CI thresholds.
 
 ## Optional world systems
 

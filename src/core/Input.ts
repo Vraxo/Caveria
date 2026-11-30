@@ -58,6 +58,7 @@ export class Input {
 
       if (
         e.code === 'F3' ||
+        e.code === 'F8' ||
         (this.isPointerLocked && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code))
       ) {
         e.preventDefault();
