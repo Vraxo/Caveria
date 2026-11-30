@@ -174,9 +174,11 @@ export function describeRecipe(entry: RecipeAvailability): RecipeLabel {
       required.set(cell, (required.get(cell) ?? 0) + 1);
     }
   }
-  const title = `${entry.recipe.name}: ${[...required]
+  const requirements = `${entry.recipe.name}: ${[...required]
     .map(([itemId, count]) => `${count}× ${ITEMS[itemId].name}`)
     .join(' + ')}`;
+  // Only craftable entries are clickable: the hint would be a lie on a nearly-craftable one.
+  const title = entry.crafts > 0 ? `${requirements} · Click to fill the grid` : requirements;
 
   const detail = entry.missing.length > 0
     ? `need ${entry.missing

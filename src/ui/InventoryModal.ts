@@ -5,6 +5,7 @@ import {
   type RecipeAvailability,
 } from '../content/recipes/RecipeIndex';
 import { matchCraftingGrid } from '../items/Crafting';
+import { fillGridFromStock } from '../items/CraftingPlan';
 import { HOTBAR_SIZE, Inventory, TOTAL_INVENTORY_SLOTS } from '../items/Inventory';
 import { ArmorSlot, ITEMS, ItemStack } from '../items/Item';
 import { ARMOR_SLOTS, MAX_ARMOR_POINTS, ArmorManager } from '../player/ArmorManager';
@@ -324,7 +325,10 @@ export class InventoryModal {
 
   private buildRecipeChip(entry: RecipeAvailability, nearly: boolean): HTMLElement {
     const label = describeRecipe(entry);
-    const chip = document.createElement('span');
+    // Craftable entries are buttons: clicking one lays the recipe out in the grid for you. Nearly
+    // craftable ones stay inert text, because they would only ever be a no-op.
+    const chip = document.createElement(entry.crafts > 0 ? 'button' : 'span');
+    if (chip instanceof HTMLButtonElement) chip.type = 'button';
     chip.className = nearly ? 'recipe-chip nearly' : 'recipe-chip';
 
     const name = document.createElement('span');
@@ -336,7 +340,36 @@ export class InventoryModal {
     // Full requirement list on hover, so the recipe is learnable without guessing.
     chip.title = label.title;
     chip.append(name, detail);
+
+    if (entry.crafts > 0) {
+      chip.classList.add('craftable');
+      chip.addEventListener('click', () => this.fillGridFromRecipe(entry));
+    }
     return chip;
+  }
+
+  /**
+   * Lays one craft of `entry` out in the grid, taking the ingredients from the inventory.
+   *
+   * Leftover grid contents go back to the inventory first, and the fill itself is all-or-nothing, so
+   * a chip that has since become unaffordable (a change the index has not re-rendered yet) leaves the
+   * inventory exactly as it was.
+   */
+  private fillGridFromRecipe(entry: RecipeAvailability): void {
+    if (!this.craftingEnabled || this.cursorStack) return;
+
+    const grid = fillGridFromStock(entry.recipe, this.gridSize, this.inventory.slots);
+    if (!grid) return;
+
+    for (let i = 0; i < this.craftSlots.length; i++) {
+      const stack = this.craftSlots[i];
+      if (stack && stack.count > 0) this.returnOrDrop(stack);
+      this.craftSlots[i] = null;
+    }
+    this.craftSlots = grid;
+
+    this.inventory.notify();
+    this.renderAll();
   }
 
   private renderArmorSlots(): void {

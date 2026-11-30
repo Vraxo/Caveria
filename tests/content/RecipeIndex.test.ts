@@ -170,7 +170,7 @@ describe('recipe index', () => {
     expect(describeRecipe(sticks!)).toEqual({
       name: 'Stick',
       detail: '×4 · can make 4',
-      title: 'Sticks: 2× Oak Planks',
+      title: 'Sticks: 2× Oak Planks · Click to fill the grid',
     });
   });
 
@@ -180,6 +180,7 @@ describe('recipe index', () => {
       (entry) => entry.recipe.outputId === ItemId.CraftingTable
     );
 
+    // No click hint: a nearly-craftable chip has nothing to put in the grid.
     expect(describeRecipe(table!)).toEqual({
       name: 'Crafting Table',
       detail: 'need 1× Oak Planks',

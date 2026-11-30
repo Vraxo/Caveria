@@ -700,6 +700,14 @@
         border-color: rgba(250, 204, 21, 0.35);
         color: #fde68a;
       }
+      /* Craftable chips are buttons, so reset the UA button font and make them look clickable. */
+      .recipe-chip.craftable {
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .recipe-chip.craftable:hover { border-color: rgba(74, 222, 128, 0.85); background: rgba(22, 101, 52, 0.55); }
+      .recipe-chip.craftable:active { background: rgba(22, 101, 52, 0.8); }
+      .recipe-chip.craftable:focus-visible { outline: 2px solid #4ade80; outline-offset: 1px; }
       .recipe-chip small {
         font-size: 10px;
         color: #94a3b8;
@@ -1980,7 +1988,7 @@
         <div id="inv-hotbar-grid"></div>
 
         <div class="inv-footer-tip">
-          Left-Click: Pick/Place · Right-Click: Split/Place 1 · Shift-Click: Quick Move / Craft Stack
+          Left-Click: Pick/Place · Right-Click: Split/Place 1 · Shift-Click: Quick Move / Craft Stack · Click a recipe to fill the grid
         </div>
       </div>
     </div>
