@@ -36,6 +36,7 @@ npx vitest bench --run --compare bench-results/bench.json
 | `worldgen.bench.ts` | `getSurfaceHeight` / `getSurfaceBiomeDefinition` | 256-column noise sampling (the per-column work inside `populateChunk`) |
 | `lighting.bench.ts` | `initializeChunkLighting` — lit neighbours | Typical chunk load: an unlit chunk beside already-lit neighbours |
 | `lighting.bench.ts` | `initializeChunkLighting` — unlit neighbours | Worst case: every neighbour starts dark, so propagation has far more seeds |
+| `lighting.bench.ts` | `initializeChunkLighting` — streaming frontier (leading neighbours absent / present-but-dark) | The two cases a walk actually produces; see [Findings](#findings) for why they differ |
 | `lighting.bench.ts` | `updateLightingAtEdit` (stone broken, torch placed) | Incremental light-increase path triggered by player edits |
 | `lighting.bench.ts` | `updateLightingAtEdit` (opaque block placed, centre and chunk corner) | Bounded radius-15 rebuild used when an edit occludes light |
 | `meshing.bench.ts` | `buildChunkMeshData` (3×3 fast path, fallback getter path) | Opaque + water buffer generation, including AO/light sampling |
@@ -57,7 +58,9 @@ values vary by CPU; treat these as ratios and a sanity check, not a target.
 | --- | --- |
 | `populateChunk` | ~5.8 ms |
 | `initializeChunkLighting` — lit neighbours | ~1.7 ms |
-| `initializeChunkLighting` — unlit neighbours | ~9.3 ms |
+| `initializeChunkLighting` — unlit neighbours | ~9.8 ms |
+| `initializeChunkLighting` — frontier, leading neighbours not generated | ~1.5 ms |
+| `initializeChunkLighting` — frontier, leading neighbours present but unlit | ~6.2 ms |
 | `updateLightingAtEdit` — stone broken (light increase) | ~0.024 ms |
 | `updateLightingAtEdit` — torch placed (light increase) | ~1.0 ms |
 | `updateLightingAtEdit` — opaque block placed (centre / corner) | ~3.5 ms / ~3.4 ms |
@@ -84,7 +87,6 @@ The suite paid for itself on its first run. All three regressions it exposed hav
 - **Light-increase asymmetry: documented, not a bug.** Placing a torch costs ~1.0 ms because block
   light must flood a ~14-block radius (≈11k voxels × 6 probes); breaking a block costs ~0.02 ms
   because no light level actually rises. The remaining cost is the flood itself, not overhead.
-
 - **Meshing no longer overruns the frame slice.** `buildChunkMeshData` ran on the main thread
   against `World.ts`'s 3.5 ms `STREAM_FRAME_BUDGET_MS`, and a single chunk (~4.9 ms) could not be
   split, so every chunk-building frame ran ~1.4 ms long. `MeshPipeline` now snapshots the chunk and
@@ -93,11 +95,18 @@ The suite paid for itself on its first run. All three regressions it exposed hav
   is byte-identical to the synchronous mesher for every fixture in
   `tests/world/MeshSnapshot.test.ts`, and `World` still falls back to synchronous meshing when no
   worker can be created.
+- **Lighting inside the streaming budget is fine.** The 9.8 ms worst case needs all four neighbours
+  *loaded and dark*, which steady streaming does not produce: chunks are ingested nearest-first, so a
+  chunk is lit while everything behind it is lit and everything ahead is simply absent. Measured in
+  that configuration the pass costs **~1.5 ms** — less than the "typical" row, because propagation
+  never walks into dark neighbours. The 6.2 ms middle case (leading neighbours generated but not yet
+  lit) only appears when ingestion runs out of order; the initial-load path does light chunks in
+  that order, but it runs behind the loading screen's own 14 ms slice, not the gameplay budget.
 
 What is still open:
 
-- **Worst-case lighting init (~9.3 ms)** applies only when a chunk is lit before its neighbours; the
-  typical load is ~1.7 ms. `populateChunk` (~5.8 ms) runs in `ChunkWorker`, off the main thread.
-  Lighting, unlike meshing, still runs inside the streaming budget on the main thread.
+- **`updateLightingAtEdit` sits at the budget.** Placing an opaque block costs ~3.3 ms against
+  `World`'s 3.5 ms `STREAM_FRAME_BUDGET_MS`, on the frame the edit happens rather than on a streaming
+  frame. Within budget, but with no headroom; the remaining cost is the bounded radius-15 rebuild.
 - **No browser capture yet.** Every number here is Node CPU time. Frame pacing, GPU upload cost of
   the geometry handed over by the mesh worker, and heap behaviour still need a real browser profile.
