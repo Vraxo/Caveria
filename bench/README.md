@@ -108,5 +108,6 @@ What is still open:
 - **`updateLightingAtEdit` sits at the budget.** Placing an opaque block costs ~3.3 ms against
   `World`'s 3.5 ms `STREAM_FRAME_BUDGET_MS`, on the frame the edit happens rather than on a streaming
   frame. Within budget, but with no headroom; the remaining cost is the bounded radius-15 rebuild.
-- **No browser capture yet.** Every number here is Node CPU time. Frame pacing, GPU upload cost of
-  the geometry handed over by the mesh worker, and heap behaviour still need a real browser profile.
+- **Browser capture lives elsewhere.** Every number here is Node CPU time. Frame pacing, main-thread
+  work per frame, and heap behaviour are captured by the URL-gated `?perfCapture` harness — see
+  [`browser/README.md`](browser/README.md). It is informational too: no thresholds, no CI gating.

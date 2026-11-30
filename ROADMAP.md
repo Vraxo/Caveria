@@ -34,20 +34,14 @@ and documented in `src/features/README.md`. Follow-up ideas if exploration needs
 depth: a rare cavern-tier site, structure variants per biome, and map/compass support
 for finding them (see P4).
 
-### P2 — Browser performance harness (close the documented gap)
+### P2 — Browser performance harness (shipped)
 
-`AGENTS.md` and `src/features/README.md` both state that frame-time and heap claims
-remain qualitative: `npm run bench` runs headless in Node and covers CPU worldgen,
-lighting, and meshing only.
-
-- A browser capture path for frame time, long frames, and heap during representative
-  play (spawn, sprint across chunk boundaries, mine, open inventory).
-- Optional before/after captures for disabled-feature off-path claims, so the
-  feature cost contract stops relying on profiling folklore.
-- Keep benchmarks informational per `AGENTS.md`: no CI pass/fail thresholds.
-
-Why high: every future feature (especially structures) touches the hot path; a
-measured baseline makes those PRs reviewable.
+Implemented as the URL-gated `?perfCapture` harness (`src/perf/`, guide in
+`bench/browser/README.md`): frame pacing, main-thread work, long frames, and heap during
+idle, sprint, block-edit, and inventory phases — manual (F8) or scripted. Informational
+like `npm run bench`, with no CI thresholds; `AGENTS.md` and the feature cost notes now
+point at it. Possible follow-ups: GPU timer queries and an automated headless-Chromium
+runner.
 
 ### P3 — Progression and stakes
 
