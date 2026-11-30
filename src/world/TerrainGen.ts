@@ -291,7 +291,7 @@ export class TerrainGen {
       }
     }
 
-    chunk.dirty = true;
+    chunk.markMeshDirty();
   }
 
 }
