@@ -10,6 +10,7 @@ import type { BedManager, BedSnapshot } from '../gameplay/BedManager';
 import { BlockInteractionController } from '../gameplay/BlockInteractionController';
 import { ChestManager } from '../gameplay/ChestManager';
 import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRegistry';
+import { drainStacks } from '../gameplay/DeathLoot';
 import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
 import type { FishingManager } from '../gameplay/FishingManager';
@@ -22,7 +23,7 @@ import { createDefaultBlockBehaviorRegistries } from '../gameplay/interactions/D
 import { MobManager, type MobSpeciesBehavior } from '../entities/MobManager';
 import type { SavedMobSnapshot } from '../entities/MobTypes';
 import { Inventory } from '../items/Inventory';
-import { ItemId, createStack } from '../items/Item';
+import { ItemId, createStack, type ItemStack } from '../items/Item';
 import { BlockId } from '../content/BlockId';
 import { getCropForBlock } from '../content/crops/CropDefinitions';
 import { Player } from '../player/Player';
@@ -136,6 +137,7 @@ export class Game {
   private readonly chestStorageEnabled: boolean;
   private readonly creativeModeAccessEnabled: boolean;
   private readonly structuresEnabled: boolean;
+  private readonly keepInventoryEnabled: boolean;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
   private readonly savedBedSnapshots: BedSnapshot[];
@@ -234,6 +236,7 @@ export class Game {
     this.chestStorageEnabled = isMechanicEnabled(this.featureProfile, 'chest-storage');
     this.creativeModeAccessEnabled = isMechanicEnabled(this.featureProfile, 'creative-mode');
     this.structuresEnabled = isMechanicEnabled(this.featureProfile, 'structures');
+    this.keepInventoryEnabled = isMechanicEnabled(this.featureProfile, 'keep-inventory');
     this.dayNight = new DayNightCycle(
       this.scene,
       isMechanicEnabled(this.featureProfile, 'day-night')
@@ -307,6 +310,7 @@ export class Game {
       () => {
         this.camelRiding?.dismount();
         this.interactions.clearTarget();
+        if (!this.keepInventoryEnabled) this.spillPlayerLoot();
         this.overlay.setDeathScreenActive(true);
         this.input.exitPointerLock();
       },
@@ -1236,6 +1240,26 @@ export class Game {
         bed.footZ + 0.5,
         createStack(ItemId.Bed)
       );
+    }
+  }
+
+  /**
+   * Spills the player's inventory and equipped armor as ground items at the
+   * death point when the keep-inventory mechanic is switched off. The 'player'
+   * drop source keeps these drops available even while the loot-drops mechanic
+   * is off, and respawn then starts from the now-empty inventory.
+   */
+  private spillPlayerLoot(): void {
+    const { x, y, z } = this.player.position;
+    const spawn = (stack: ItemStack) => {
+      this.drops.spawnDrop(x, y, z, { ...stack }, undefined, 0.35, 'player');
+    };
+    for (const stack of drainStacks(this.inventory.slots)) spawn(stack);
+    for (const slot of ['helmet', 'chestplate', 'leggings', 'boots'] as const) {
+      const stack = this.armor.get(slot);
+      if (!stack) continue;
+      spawn(stack);
+      this.armor.set(slot, null, false);
     }
   }
 
