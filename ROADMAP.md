@@ -5,6 +5,10 @@ items get promoted into implementation (one per focus) and removed or restated o
 merged. Per-module details live in each `src/<module>/README.md`; optional-system rules
 live in `src/features/README.md`.
 
+> **Content direction:** the game has no established fantasy theme yet, so new content
+> stays theme-neutral (generic structures, creatures, and supplies) until a direction is
+> chosen. See `AGENTS.md`.
+
 ## Where the game stands
 
 Caveria is a playable voxel survival sandbox with:
