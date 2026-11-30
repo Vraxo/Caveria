@@ -16,7 +16,8 @@ export interface TexturePackDescriptor {
   readonly description?: string;
   /**
    * Optional tile override hint for a pack folder:
-   * - `'all'` or omitted: load all present `tile-XXX.png` files from the folder.
+   * - `'all'` or omitted: load all present semantic tile PNGs (e.g. `grass_top.png`)
+   *   from the folder, falling back to legacy `tile-XXX.png` names.
    * - `number[]`: load only those tile indices (e.g. `[]` for purely procedural packs).
    */
   readonly tiles?: 'all' | readonly number[];

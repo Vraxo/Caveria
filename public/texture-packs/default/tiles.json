@@ -1,0 +1,260 @@
+{
+  "pack": "default",
+  "tiles": [
+    {
+      "file": "grass_top.png",
+      "tile": "GrassTop",
+      "index": 0
+    },
+    {
+      "file": "grass_side.png",
+      "tile": "GrassSide",
+      "index": 1
+    },
+    {
+      "file": "dirt.png",
+      "tile": "Dirt",
+      "index": 2
+    },
+    {
+      "file": "stone.png",
+      "tile": "Stone",
+      "index": 3
+    },
+    {
+      "file": "cobblestone.png",
+      "tile": "Cobblestone",
+      "index": 4
+    },
+    {
+      "file": "sand.png",
+      "tile": "Sand",
+      "index": 5
+    },
+    {
+      "file": "oak_log_side.png",
+      "tile": "OakLogSide",
+      "index": 6
+    },
+    {
+      "file": "oak_log_top.png",
+      "tile": "OakLogTop",
+      "index": 7
+    },
+    {
+      "file": "oak_leaves.png",
+      "tile": "OakLeaves",
+      "index": 8
+    },
+    {
+      "file": "oak_planks.png",
+      "tile": "OakPlanks",
+      "index": 9
+    },
+    {
+      "file": "coal_ore.png",
+      "tile": "CoalOre",
+      "index": 10
+    },
+    {
+      "file": "gold_ore.png",
+      "tile": "GoldOre",
+      "index": 11
+    },
+    {
+      "file": "glass.png",
+      "tile": "Glass",
+      "index": 12
+    },
+    {
+      "file": "water.png",
+      "tile": "Water",
+      "index": 13
+    },
+    {
+      "file": "bedrock.png",
+      "tile": "Bedrock",
+      "index": 14
+    },
+    {
+      "file": "torch.png",
+      "tile": "Torch",
+      "index": 15
+    },
+    {
+      "file": "glow_crystal.png",
+      "tile": "GlowCrystal",
+      "index": 16
+    },
+    {
+      "file": "crafting_table_top.png",
+      "tile": "CraftingTableTop",
+      "index": 17
+    },
+    {
+      "file": "crafting_table_side.png",
+      "tile": "CraftingTableSide",
+      "index": 18
+    },
+    {
+      "file": "sandstone_top.png",
+      "tile": "SandstoneTop",
+      "index": 19
+    },
+    {
+      "file": "sandstone_side.png",
+      "tile": "SandstoneSide",
+      "index": 20
+    },
+    {
+      "file": "cactus_top.png",
+      "tile": "CactusTop",
+      "index": 21
+    },
+    {
+      "file": "cactus_side.png",
+      "tile": "CactusSide",
+      "index": 22
+    },
+    {
+      "file": "snow_top.png",
+      "tile": "SnowTop",
+      "index": 23
+    },
+    {
+      "file": "snow_grass_side.png",
+      "tile": "SnowGrassSide",
+      "index": 24
+    },
+    {
+      "file": "spruce_log_side.png",
+      "tile": "SpruceLogSide",
+      "index": 25
+    },
+    {
+      "file": "spruce_leaves.png",
+      "tile": "SpruceLeaves",
+      "index": 26
+    },
+    {
+      "file": "deep_slate.png",
+      "tile": "DeepSlate",
+      "index": 27
+    },
+    {
+      "file": "moss_stone.png",
+      "tile": "MossStone",
+      "index": 28
+    },
+    {
+      "file": "amethyst_crystal.png",
+      "tile": "AmethystCrystal",
+      "index": 29
+    },
+    {
+      "file": "cave_shroom.png",
+      "tile": "CaveShroom",
+      "index": 30
+    },
+    {
+      "file": "dripstone_spike.png",
+      "tile": "DripstoneSpike",
+      "index": 31
+    },
+    {
+      "file": "cave_vine.png",
+      "tile": "CaveVine",
+      "index": 32
+    },
+    {
+      "file": "furnace_top.png",
+      "tile": "FurnaceTop",
+      "index": 33
+    },
+    {
+      "file": "furnace_side.png",
+      "tile": "FurnaceSide",
+      "index": 34
+    },
+    {
+      "file": "lit_furnace_side.png",
+      "tile": "LitFurnaceSide",
+      "index": 35
+    },
+    {
+      "file": "bed_foot_top.png",
+      "tile": "BedFootTop",
+      "index": 36
+    },
+    {
+      "file": "bed_head_top.png",
+      "tile": "BedHeadTop",
+      "index": 37
+    },
+    {
+      "file": "bed_side.png",
+      "tile": "BedSide",
+      "index": 38
+    },
+    {
+      "file": "chest_top.png",
+      "tile": "ChestTop",
+      "index": 39
+    },
+    {
+      "file": "chest_side.png",
+      "tile": "ChestSide",
+      "index": 40
+    },
+    {
+      "file": "chest_front.png",
+      "tile": "ChestFront",
+      "index": 41
+    },
+    {
+      "file": "farmland_dry.png",
+      "tile": "FarmlandDry",
+      "index": 42
+    },
+    {
+      "file": "farmland_wet.png",
+      "tile": "FarmlandWet",
+      "index": 43
+    },
+    {
+      "file": "berry_sprout.png",
+      "tile": "BerrySprout",
+      "index": 44
+    },
+    {
+      "file": "berry_bush.png",
+      "tile": "BerryBush",
+      "index": 45
+    },
+    {
+      "file": "berry_bush_mature.png",
+      "tile": "BerryBushMature",
+      "index": 46
+    },
+    {
+      "file": "shroom_sprout.png",
+      "tile": "ShroomSprout",
+      "index": 47
+    },
+    {
+      "file": "shroom_growing.png",
+      "tile": "ShroomGrowing",
+      "index": 48
+    },
+    {
+      "file": "campfire.png",
+      "tile": "Campfire",
+      "index": 49
+    },
+    {
+      "file": "lit_campfire.png",
+      "tile": "LitCampfire",
+      "index": 50
+    }
+  ]
+}

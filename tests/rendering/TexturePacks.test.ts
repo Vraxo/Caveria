@@ -104,8 +104,8 @@ describe('TexturePacks', () => {
     expect(subsetTiles.size).toBe(2);
     expect(progress).toEqual([[1, 2], [2, 2]]);
     expect(RecordingImage.requestedUrls).toEqual([
-      'texture-packs/ocd/tile-000.png',
-      'texture-packs/ocd/tile-003.png',
+      'texture-packs/ocd/grass_top.png',
+      'texture-packs/ocd/stone.png',
     ]);
   });
 
