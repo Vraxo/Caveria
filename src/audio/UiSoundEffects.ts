@@ -14,29 +14,31 @@ export class UiSoundEffects {
     this.synth.tone({ type: 'sine', freq: 2640, duration: 0.2, gain: 0.05, delay: 0.12 });
   }
   public playUiClick(): void {
+    // Crisp high transient: the audible "click" edge.
     this.synth.noiseBurst({
-      duration: 0.04,
-      filterType: 'lowpass',
-      freq: 420,
-      freqEnd: 180,
-      q: 0.9,
-      gain: 0.045,
-      attack: 0.001,
-    });
-    this.synth.tone({
-      type: 'triangle',
-      freq: 210,
-      freqEnd: 105,
-      duration: 0.07,
+      duration: 0.016,
+      filterType: 'bandpass',
+      freq: 2600,
+      q: 1.3,
       gain: 0.055,
       attack: 0.001,
     });
-    this.synth.noiseBurst({
-      duration: 0.012,
-      filterType: 'bandpass',
-      freq: 900,
-      q: 1.1,
-      gain: 0.012,
+    // Short tonal chirp with a fast fall: tactile response without a beep.
+    this.synth.tone({
+      type: 'triangle',
+      freq: 1150,
+      freqEnd: 620,
+      duration: 0.04,
+      gain: 0.05,
+      attack: 0.001,
+    });
+    // Kept low thump body so the click still lands with weight.
+    this.synth.tone({
+      type: 'triangle',
+      freq: 200,
+      freqEnd: 110,
+      duration: 0.05,
+      gain: 0.03,
       attack: 0.001,
     });
   }

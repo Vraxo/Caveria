@@ -24,6 +24,7 @@ export interface WeatherEnvironment {
   update(dt: number): void;
   clearOrdinaryRain(): void;
   cycleWeather(): void;
+  setWeather(phase: WeatherPhase): void;
   getMovementSpeedMultiplier(coldResistant?: boolean): number;
   getAmbientState(): { precipitation: number; storm: boolean; exposedToSky: boolean };
 }
@@ -58,6 +59,7 @@ export class ClearWeatherEnvironment implements WeatherEnvironment {
   public update(_dt: number): void {}
   public clearOrdinaryRain(): void {}
   public cycleWeather(): void {}
+  public setWeather(_phase: WeatherPhase): void {}
   public getMovementSpeedMultiplier(_coldResistant = false): number { return 1; }
   public getAmbientState(): { precipitation: number; storm: boolean; exposedToSky: boolean } {
     return { precipitation: 0, storm: false, exposedToSky: this.exposedToSky };
@@ -84,6 +86,7 @@ export class WeatherEnvironmentController implements WeatherEnvironment {
   public update(dt: number): void { this.current.update(dt); }
   public clearOrdinaryRain(): void { this.current.clearOrdinaryRain(); }
   public cycleWeather(): void { this.current.cycleWeather(); }
+  public setWeather(phase: WeatherPhase): void { this.current.setWeather(phase); }
   public getMovementSpeedMultiplier(coldResistant = false): number {
     return this.current.getMovementSpeedMultiplier(coldResistant);
   }

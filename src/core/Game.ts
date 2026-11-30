@@ -13,6 +13,8 @@ import { createSurvivalConsumableRegistry } from '../gameplay/ConsumableActionRe
 import { drainStacks } from '../gameplay/DeathLoot';
 import type { AdvancementTracker } from '../progression/AdvancementTracker';
 import type { NavigationHud } from '../navigation/NavigationHud';
+import { runChatInput } from '../chat/ChatCommands';
+import { ChatHud } from '../ui/ChatHud';
 import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
 import type { FishingManager } from '../gameplay/FishingManager';
@@ -151,6 +153,7 @@ export class Game {
   private advancementTracker: AdvancementTracker | null = null;
   private advancementBiomeElapsed = 0;
   private navigationHud: NavigationHud | null = null;
+  private chatHud: ChatHud | null = null;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedAdvancements: string[];
   private readonly savedWaypoint: [number, number, number] | null;
@@ -331,6 +334,7 @@ export class Game {
         this.interactions.clearTarget();
         if (!this.keepInventoryEnabled) this.spillPlayerLoot();
         this.overlay.setDeathScreenActive(true);
+        this.chatHud?.close();
         this.input.exitPointerLock();
       },
       () => {
@@ -557,6 +561,19 @@ export class Game {
         window.close();
       },
       getAdvancementList: () => this.advancementTracker?.list() ?? [],
+    });
+    this.chatHud = new ChatHud({
+      submit: (text) => runChatInput(text, {
+        dayNightEnabled: this.dayNight.enabled,
+        weatherEnabled: isMechanicEnabled(this.featureProfile, 'weather'),
+        setTimeOfDay: (fraction) => { this.dayNight.timeOfDay = fraction; },
+        setWeather: (phase) => this.weather.setWeather(phase),
+      }),
+      onClosed: () => {
+        this.overlay.setPauseUnlockSuppressed(false);
+        // Dying while chat is open hands control to the death screen instead.
+        if (!this.vitals.dead) this.overlay.resumeGameplay();
+      },
     });
     this.registerFeatureParticipants();
     this.touchControls = new TouchControls({
@@ -1288,6 +1305,14 @@ export class Game {
     this.overlay.openInventory(gridSize);
   }
 
+  private openChat(): void {
+    if (!this.chatHud || this.chatHud.isOpen || this.vitals.dead) return;
+    // Suppress the pause menu first: closing chat re-locks and hides it again.
+    this.overlay.setPauseUnlockSuppressed(true);
+    this.chatHud.open();
+    this.input.exitPointerLock();
+  }
+
   private closeInventoryAndResume(): void {
     this.overlay.closeInventoryAndResume();
   }
@@ -1553,9 +1578,9 @@ export class Game {
         this.interactions.tossHeldSingleItem();
       }
 
-      // Day/night and weather controls
-      if (this.input.consumeKeyPress('KeyT') && this.dayNight.enabled) {
-        this.dayNight.advanceTime(0.125);
+      // Chat command line: [T] opens time/weather controls (/help lists commands).
+      if (this.input.consumeKeyPress('KeyT')) {
+        this.openChat();
       }
       if (this.input.consumeKeyPress('KeyY')
         && isMechanicEnabled(this.featureProfile, 'weather')) {

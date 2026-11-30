@@ -103,8 +103,13 @@ export class WeatherSystem implements WeatherEnvironment {
 
   /** Cycles weather for players who want to preview or override the natural schedule. */
   public cycleWeather(): void {
-    this.phase = this.phase === 'clear' ? 'rain' : this.phase === 'rain' ? 'storm' : 'clear';
-    this.timeRemaining = this.phase === 'clear' ? 75 : this.phase === 'storm' ? 80 : 140;
+    this.setWeather(this.phase === 'clear' ? 'rain' : this.phase === 'rain' ? 'storm' : 'clear');
+  }
+
+  /** Forces a phase (chat command / preview) and restarts its natural schedule. */
+  public setWeather(phase: WeatherPhase): void {
+    this.phase = phase;
+    this.timeRemaining = phase === 'clear' ? 75 : phase === 'storm' ? 80 : 140;
     this.lightningTimer = 2.5 + Math.random() * 4;
   }
 

@@ -2017,6 +2017,52 @@
       }
       #minimap-canvas.hidden { display: none; }
 
+      #chat-hud {
+        position: fixed;
+        left: 12px;
+        bottom: 104px;
+        z-index: 30;
+        width: min(460px, calc(100vw - 24px));
+        pointer-events: none;
+        font-size: 13px;
+      }
+      #chat-log {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-bottom: 6px;
+        max-height: 176px;
+        overflow: hidden;
+        justify-content: flex-end;
+      }
+      .chat-message {
+        width: fit-content;
+        max-width: 100%;
+        padding: 3px 8px;
+        background: rgba(12, 14, 18, 0.72);
+        border-left: 2px solid rgba(255, 255, 255, 0.35);
+        color: #e5e7eb;
+        text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+        word-break: break-word;
+        opacity: 1;
+        transition: opacity 0.5s ease;
+      }
+      .chat-message.chat-faded { opacity: 0; }
+      #chat-input-row { pointer-events: auto; }
+      #chat-input-row.hidden { display: none; }
+      #chat-input {
+        width: 100%;
+        padding: 8px 10px;
+        border: 2px solid #111;
+        background: rgba(12, 14, 18, 0.92);
+        color: #e5e7eb;
+        font: inherit;
+        font-size: 13px;
+        outline: none;
+        box-shadow: inset 0 0 0 2px #4b5563;
+      }
+      #chat-input:focus { border-color: #ffe55c; }
+
       #advancement-toast {
         position: fixed;
         top: 72px;
@@ -2107,6 +2153,13 @@
       <div id="compass-label">Spawn</div>
     </div>
     <canvas id="minimap-canvas" width="126" height="126" class="hidden"></canvas>
+    <div id="chat-hud" role="log" aria-live="polite" aria-label="Chat">
+      <div id="chat-log"></div>
+      <div id="chat-input-row" class="hidden">
+        <input id="chat-input" type="text" maxlength="120" autocomplete="off" spellcheck="false"
+          placeholder="Chat — /time day, /weather rain, /help" aria-label="Chat message" />
+      </div>
+    </div>
 
     <div id="hotbar-wrapper">
       <div id="selected-block-label">Torch</div>
@@ -2745,7 +2798,7 @@
           <span class="key-badge">E / Q</span><span>Inventory / Toss held item</span>
           <span class="key-badge">1–9 / Scroll</span><span>Select hotbar slot</span>
           <span class="key-badge">C / F</span><span>Creative mode / Fly mode</span>
-          <span class="key-badge">T / Y</span><span>Advance time / Cycle weather (when enabled)</span>
+          <span class="key-badge">T / Y</span><span>Open chat (/time, /weather commands) / Cycle weather (when enabled)</span>
           <span class="key-badge">[ / ]</span><span>Reverse / advance time continuously (when day and night are enabled)</span>
           <span class="key-badge">M / F3</span><span>Mute audio / Debug HUD</span>
           <span class="key-badge">Esc</span><span>Pause or return</span>
