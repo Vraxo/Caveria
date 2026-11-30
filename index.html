@@ -666,6 +666,45 @@
         border-left: 3px solid #facc15;
       }
 
+      #recipe-index {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      #recipe-index.hidden { display: none; }
+      .recipe-index-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+        margin-bottom: 4px;
+      }
+      .recipe-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .recipe-chip {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 3px 8px;
+        border-radius: 5px;
+        font-size: 11px;
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid rgba(74, 222, 128, 0.45);
+        color: #dcfce7;
+      }
+      .recipe-chip.nearly {
+        border-color: rgba(250, 204, 21, 0.35);
+        color: #fde68a;
+      }
+      .recipe-chip small {
+        font-size: 10px;
+        color: #94a3b8;
+      }
+
       .inv-section-label {
         font-size: 11px;
         color: #94a3b8;
@@ -1929,6 +1968,7 @@
         </div>
 
         <div id="recipe-book-hint"></div>
+        <div id="recipe-index" class="hidden"></div>
 
         <div class="inv-section-label">Armor <span id="armor-bonus-label"></span></div>
         <div id="armor-equipment-grid"></div>

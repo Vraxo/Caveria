@@ -1,3 +1,9 @@
+import {
+  countItems,
+  describeRecipe,
+  indexRecipes,
+  type RecipeAvailability,
+} from '../content/recipes/RecipeIndex';
 import { matchCraftingGrid } from '../items/Crafting';
 import { HOTBAR_SIZE, Inventory, TOTAL_INVENTORY_SLOTS } from '../items/Inventory';
 import { ArmorSlot, ITEMS, ItemStack } from '../items/Item';
@@ -9,6 +15,10 @@ import {
   positionCursorStack,
   resolveSlotPointerAction,
 } from './ModalPointerMode';
+
+/** How many entries each index section shows before the list becomes noise in the inventory panel. */
+const MAX_CRAFTABLE_LABELS = 8;
+const MAX_NEARLY_CRAFTABLE_LABELS = 4;
 
 export class InventoryModal {
   public isOpen = false;
@@ -26,6 +36,7 @@ export class InventoryModal {
   private readonly hotbarGridEl: HTMLElement;
   private readonly cursorEl: HTMLElement;
   private readonly recipeHintEl: HTMLElement;
+  private readonly recipeIndexEl: HTMLElement;
 
   private gridSize: 2 | 3 = 2;
   private craftSlots: Array<ItemStack | null> = new Array(9).fill(null);
@@ -59,6 +70,7 @@ export class InventoryModal {
     this.hotbarGridEl = document.getElementById('inv-hotbar-grid')!;
     this.cursorEl = document.getElementById('cursor-item')!;
     this.recipeHintEl = document.getElementById('recipe-book-hint')!;
+    this.recipeIndexEl = document.getElementById('recipe-index')!;
 
     this.setupEvents();
     this.inventory.onChange(() => {
@@ -253,6 +265,78 @@ export class InventoryModal {
     } else {
       this.cursorEl.classList.add('hidden');
     }
+
+    // 7. Recipe index for the carried stock
+    this.renderRecipeIndex();
+  }
+
+  /**
+   * Lists what the carried stock can craft right now, and what is exactly one ingredient type away.
+   * Recipes that need a bigger grid than the one currently open are omitted, and the list is derived
+   * from the inventory only — the crafting grid itself is not consulted.
+   */
+  private renderRecipeIndex(): void {
+    if (!this.craftingEnabled) {
+      this.recipeIndexEl.classList.add('hidden');
+      this.recipeIndexEl.replaceChildren();
+      return;
+    }
+
+    const index = indexRecipes(countItems(this.inventory.slots), this.gridSize);
+    const craftable = index.craftable.slice(0, MAX_CRAFTABLE_LABELS);
+    const nearlyCraftable = index.nearlyCraftable.slice(0, MAX_NEARLY_CRAFTABLE_LABELS);
+
+    if (craftable.length === 0 && nearlyCraftable.length === 0) {
+      this.recipeIndexEl.classList.add('hidden');
+      this.recipeIndexEl.replaceChildren();
+      return;
+    }
+
+    const sections: HTMLElement[] = [];
+    if (craftable.length > 0) {
+      sections.push(this.buildRecipeSection('Can craft now', craftable, false));
+    }
+    if (nearlyCraftable.length > 0) {
+      sections.push(this.buildRecipeSection('Almost there', nearlyCraftable, true));
+    }
+
+    this.recipeIndexEl.classList.remove('hidden');
+    this.recipeIndexEl.replaceChildren(...sections);
+  }
+
+  private buildRecipeSection(
+    label: string,
+    entries: ReadonlyArray<RecipeAvailability>,
+    nearly: boolean
+  ): HTMLElement {
+    const section = document.createElement('div');
+    const heading = document.createElement('div');
+    heading.className = 'recipe-index-label';
+    heading.textContent = label;
+
+    const list = document.createElement('div');
+    list.className = 'recipe-list';
+    for (const entry of entries) list.appendChild(this.buildRecipeChip(entry, nearly));
+
+    section.append(heading, list);
+    return section;
+  }
+
+  private buildRecipeChip(entry: RecipeAvailability, nearly: boolean): HTMLElement {
+    const label = describeRecipe(entry);
+    const chip = document.createElement('span');
+    chip.className = nearly ? 'recipe-chip nearly' : 'recipe-chip';
+
+    const name = document.createElement('span');
+    name.textContent = label.name;
+
+    const detail = document.createElement('small');
+    detail.textContent = label.detail;
+
+    // Full requirement list on hover, so the recipe is learnable without guessing.
+    chip.title = label.title;
+    chip.append(name, detail);
+    return chip;
   }
 
   private renderArmorSlots(): void {
