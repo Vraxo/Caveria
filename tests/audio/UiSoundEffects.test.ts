@@ -3,7 +3,7 @@ import { UiSoundEffects } from '../../src/audio/UiSoundEffects';
 import type { SynthPrimitives } from '../../src/audio/SynthPrimitives';
 
 describe('UI sound effects', () => {
-  it('makes button clicks short, low, and thocky instead of a high-pitched beep', () => {
+  it('makes button clicks crisp and clicky while keeping a low thump body', () => {
     const synth = {
       noiseBurst: vi.fn(),
       tone: vi.fn(),
@@ -11,18 +11,29 @@ describe('UI sound effects', () => {
 
     new UiSoundEffects(synth).playUiClick();
 
+    // High, narrow noise transient = the click edge.
     expect(synth.noiseBurst).toHaveBeenCalledWith(expect.objectContaining({
-      duration: 0.04,
-      filterType: 'lowpass',
-      freq: 420,
-      freqEnd: 180,
+      duration: 0.016,
+      filterType: 'bandpass',
+      freq: 2600,
+      q: 1.3,
     }));
+    // Tonal chirp falls fast so it reads as tactile, not a beep.
     expect(synth.tone).toHaveBeenCalledWith(expect.objectContaining({
       type: 'triangle',
-      freq: 210,
-      freqEnd: 105,
-      duration: 0.07,
+      freq: 1150,
+      freqEnd: 620,
+      duration: 0.04,
     }));
-    expect(synth.noiseBurst).toHaveBeenCalledTimes(2);
+    // Low body retained (shorter and quieter than the old thock).
+    expect(synth.tone).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'triangle',
+      freq: 200,
+      freqEnd: 110,
+      duration: 0.05,
+      gain: 0.03,
+    }));
+    expect(synth.noiseBurst).toHaveBeenCalledTimes(1);
+    expect(synth.tone).toHaveBeenCalledTimes(2);
   });
 });

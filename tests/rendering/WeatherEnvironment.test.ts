@@ -22,6 +22,7 @@ describe('clear weather environment', () => {
 
     environment.restore({ phase: 'storm', intensity: 1, timeRemaining: 30 });
     environment.cycleWeather();
+    environment.setWeather('storm');
     environment.clearOrdinaryRain();
     environment.update(60);
 
@@ -62,6 +63,7 @@ describe('clear weather environment', () => {
       update: vi.fn(),
       clearOrdinaryRain: vi.fn(),
       cycleWeather: vi.fn(),
+      setWeather: vi.fn(),
       getMovementSpeedMultiplier: vi.fn(() => 0.9),
       getAmbientState: vi.fn(() => ({ precipitation: 0.8, storm: true, exposedToSky: true })),
     };
@@ -69,6 +71,7 @@ describe('clear weather environment', () => {
     controller.attach(weather);
     controller.update(0.25);
     controller.cycleWeather();
+    controller.setWeather('rain');
     controller.clearOrdinaryRain();
     controller.restore({ phase: 'rain', intensity: 0.5, timeRemaining: 10 });
 
@@ -81,6 +84,7 @@ describe('clear weather environment', () => {
     });
     expect(weather.update).toHaveBeenCalledWith(0.25);
     expect(weather.cycleWeather).toHaveBeenCalledOnce();
+    expect(weather.setWeather).toHaveBeenCalledWith('rain');
     expect(weather.clearOrdinaryRain).toHaveBeenCalledOnce();
     expect(weather.restore).toHaveBeenCalledWith({
       phase: 'rain', intensity: 0.5, timeRemaining: 10,

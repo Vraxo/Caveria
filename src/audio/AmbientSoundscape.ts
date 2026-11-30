@@ -19,6 +19,7 @@ export class AmbientSoundscape {
   private rainFilter: BiquadFilterNode | null = null;
   private rainGain: GainNode | null = null;
   private birdTimer = 2.5;
+  private rainDropTimer = 0;
   private dripTimer = 1.2;
   private cricketTimer = 0.8;
   private bubbleTimer = 0.4;
@@ -75,10 +76,12 @@ export class AmbientSoundscape {
     const rainSource = context.createBufferSource();
     rainSource.buffer = noise;
     rainSource.loop = true;
-    rainSource.playbackRate.value = 1.35;
+    // Faster playback thins the bed; the bandpass trims fat lows and harsh highs.
+    rainSource.playbackRate.value = 1.7;
     this.rainFilter = context.createBiquadFilter();
-    this.rainFilter.type = 'highpass';
-    this.rainFilter.frequency.value = 1050;
+    this.rainFilter.type = 'bandpass';
+    this.rainFilter.frequency.value = 3200;
+    this.rainFilter.Q.value = 0.6;
     this.rainGain = context.createGain();
     this.rainGain.gain.value = 0;
     rainSource.connect(this.rainFilter);
@@ -100,8 +103,17 @@ export class AmbientSoundscape {
         ? 0.28
         : 1;
     if (this.rainGain && this.rainFilter) {
-      this.rainGain.gain.setTargetAtTime(precipitation * weatherAudibility * 0.16, time, 0.35);
-      this.rainFilter.frequency.setTargetAtTime(state.underwater ? 2600 : 1050, time, 0.4);
+      // Quiet, thin bed; the discrete drops below carry the "falling water" read.
+      this.rainGain.gain.setTargetAtTime(precipitation * weatherAudibility * 0.075, time, 0.35);
+      this.rainFilter.frequency.setTargetAtTime(state.underwater ? 900 : 3200, time, 0.4);
+    }
+
+    if (precipitation > 0.12 && !state.underground && weatherAudibility > 0.15) {
+      this.rainDropTimer -= dt;
+      if (this.rainDropTimer <= 0) {
+        this.rainDropTimer = this.synth.rand(0.1, 0.3) / (0.4 + Math.min(1, precipitation));
+        this.playRainDrop(precipitation * weatherAudibility);
+      }
     }
     let windTarget = 0.045 + state.skyBrightness * 0.05 + (state.storm ? precipitation * 0.09 : 0);
     if (state.underground) windTarget = 0.012;
@@ -206,6 +218,18 @@ export class AmbientSoundscape {
       oscillator.start(start);
       oscillator.stop(start + 0.12);
     }
+  }
+
+  /** One thin, fast falling drop against the quiet rain bed. */
+  private playRainDrop(audibility: number): void {
+    this.synth.noiseBurst({
+      duration: 0.014,
+      filterType: 'highpass',
+      freq: this.synth.rand(3800, 6000),
+      gain: this.synth.rand(0.01, 0.026) * (0.4 + 0.6 * audibility),
+      attack: 0.001,
+      bus: 'ambient',
+    });
   }
 
   private playDrip(): void {

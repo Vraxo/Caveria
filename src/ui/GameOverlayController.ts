@@ -164,6 +164,8 @@ export class GameOverlayController {
   private worlds: WorldSummary[] = [];
   private selectedWorldId: string | null = null;
   private resumeOnEscapeRelease = false;
+  /** Set while chat owns the pointer-lock release so the pause menu stays away. */
+  private pauseUnlockSuppressed = false;
   private activeTexturePackId: string;
   private switchingTexturePack = false;
 
@@ -306,6 +308,11 @@ export class GameOverlayController {
     this.requestPlay();
   }
 
+  /** Chat calls this around its pointer-lock release: unlock must not open the pause menu. */
+  public setPauseUnlockSuppressed(suppressed: boolean): void {
+    this.pauseUnlockSuppressed = suppressed;
+  }
+
   public setDeathScreenActive(active: boolean): void {
     this.deathScreenActive = active;
     if (active) this.hideMenus();
@@ -420,7 +427,11 @@ export class GameOverlayController {
 
     this.input.onPointerLockChange((locked) => {
       if (locked) this.hideMenus();
-      else if (!this.isGameplayModalOpen() && !this.deathScreenActive) {
+      else if (
+        !this.isGameplayModalOpen()
+        && !this.deathScreenActive
+        && !this.pauseUnlockSuppressed
+      ) {
         this.showMenu(this.hasEnteredWorld ? 'pause' : 'title');
       }
     });

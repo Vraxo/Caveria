@@ -1,6 +1,16 @@
 import { isTouchDevice } from './DeviceCapabilities';
 export { isTouchDevice } from './DeviceCapabilities';
 
+/** True when the event came from a text field (chat, menus): never feed game input. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  if (!element?.tagName) return false;
+  return element.tagName === 'INPUT'
+    || element.tagName === 'TEXTAREA'
+    || element.tagName === 'SELECT'
+    || element.isContentEditable === true;
+}
+
 function isCoarsePointerPrimary(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia?.('(pointer: coarse)').matches === true;
@@ -51,6 +61,7 @@ export class Input {
     );
 
     window.addEventListener('keydown', (e) => {
+      if (isEditableTarget(e.target)) return;
       if (!this.keysDown.has(e.code)) {
         this.keysPressed.add(e.code);
       }
