@@ -58,6 +58,7 @@ describe('ChunkPipeline biome profile forwarding', () => {
       biomeSize: 'compact',
       enabledSurfaceBiomes: ['Meadows'],
       enabledCavernBiomes: ['Dripstone Depths'],
+      structuresEnabled: false,
       cx: -2,
       cz: 4,
     });
@@ -76,5 +77,18 @@ describe('ChunkPipeline biome profile forwarding', () => {
       cz: 4,
       data: new Uint8Array([3, 7, 11]),
     });
+  });
+
+  it('forwards the structures flag so workers load the placer only when enabled', () => {
+    vi.stubGlobal('Worker', FakeWorker as unknown as typeof Worker);
+    const pipeline = new ChunkPipeline(
+      91,
+      'compact',
+      { enabledSurfaceBiomes: ['Meadows'], enabledCavernBiomes: ['Dripstone Depths'] },
+      true
+    );
+    pipeline.generate(0, 0);
+
+    expect(FakeWorker.instances[0].messages[0]).toMatchObject({ structuresEnabled: true });
   });
 });

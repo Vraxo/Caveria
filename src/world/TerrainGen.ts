@@ -20,6 +20,8 @@ import { CHUNK_HEIGHT, CHUNK_SIZE, Chunk, SEA_LEVEL } from './Chunk';
 import { SeededNoise } from './Noise';
 import { BiomeDecoratorRegistry } from '../Biomes/BiomeDecoratorRegistry';
 import { createDefaultBiomeDecoratorRegistry } from '../Biomes/DefaultBiomeDecorators';
+// Type-only: disabled worlds never load the Structures feature at runtime.
+import type { StructurePlacer } from '../Structures/StructurePlacer';
 
 export type { CavernBiome, SurfaceBiome } from '../Biomes/BiomeTypes';
 
@@ -37,6 +39,7 @@ export class TerrainGen {
   private readonly caveBiomeNoise: SeededNoise;
   private readonly oreNoise: SeededNoise;
   private readonly biomeDefinitions: BiomeDefinitionRegistry;
+  private structures: StructurePlacer | null = null;
 
   constructor(
     seed: number,
@@ -123,6 +126,14 @@ export class TerrainGen {
 
     const h = SEA_LEVEL + 6 + continent * 14 + detail * 8.5 + mountains;
     return Math.max(8, Math.min(CHUNK_HEIGHT - 16, Math.floor(h)));
+  }
+
+  /**
+   * Injects the optional structure placer before generation starts. Callers load the placer
+   * dynamically only when the world's `structures` mechanic is enabled.
+   */
+  public attachStructures(placer: StructurePlacer): void {
+    this.structures = placer;
   }
 
   public populateChunk(chunk: Chunk): void {
@@ -290,6 +301,9 @@ export class TerrainGen {
         });
       }
     }
+
+    // Pass 4: Optional structures stamp last so they own their footprint.
+    this.structures?.stampChunk(chunk);
 
     chunk.markMeshDirty();
   }

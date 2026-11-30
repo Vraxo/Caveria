@@ -128,6 +128,7 @@ export class Game {
   private readonly craftingEnabled: boolean;
   private readonly chestStorageEnabled: boolean;
   private readonly creativeModeAccessEnabled: boolean;
+  private readonly structuresEnabled: boolean;
   private readonly savedMobSnapshots: ReadonlyArray<SavedMobSnapshot>;
   private readonly savedFarmSnapshots: ReadonlyArray<FarmPlotSnapshot>;
   private readonly savedBedSnapshots: BedSnapshot[];
@@ -196,6 +197,7 @@ export class Game {
     this.craftingEnabled = isMechanicEnabled(this.featureProfile, 'crafting');
     this.chestStorageEnabled = isMechanicEnabled(this.featureProfile, 'chest-storage');
     this.creativeModeAccessEnabled = isMechanicEnabled(this.featureProfile, 'creative-mode');
+    this.structuresEnabled = isMechanicEnabled(this.featureProfile, 'structures');
     this.dayNight = new DayNightCycle(
       this.scene,
       isMechanicEnabled(this.featureProfile, 'day-night')
@@ -216,7 +218,8 @@ export class Game {
       renderDistance,
       savedGame?.worldEdits ?? [],
       savedGame?.biomeSize ?? requestedBiomeSize,
-      this.featureProfile
+      this.featureProfile,
+      { structuresEnabled: this.structuresEnabled }
     );
 
     const generatedSpawn = this.world.findSpawnPoint();
@@ -511,6 +514,14 @@ export class Game {
     const bedsModulePromise = isMechanicEnabled(this.featureProfile, 'beds')
       ? import('../gameplay/BedManager')
       : Promise.resolve(null);
+    // Structures are stamped during generation, so the placer must be attached before the
+    // first chunk is built in `initializeWorld`; workers load their own copy from this flag.
+    const structuresModulePromise = this.structuresEnabled
+      ? Promise.all([
+          import('../Structures/StructurePlacer'),
+          import('../Structures/StructureLoot'),
+        ])
+      : Promise.resolve(null);
     const desertWildlifePackPromise = loadMobPackIfEnabled(
       this.featureProfile,
       'desert-wildlife',
@@ -594,6 +605,7 @@ export class Game {
       fishingModule,
       farmingModule,
       bedsModule,
+      structuresModules,
       desertWildlifeBehaviors,
       surfaceWildlifeBehaviors,
       cavernCreatureBehaviors,
@@ -604,10 +616,22 @@ export class Game {
       fishingModulePromise,
       farmingModulePromise,
       bedsModulePromise,
+      structuresModulePromise,
       desertWildlifePackPromise,
       surfaceWildlifePackPromise,
       cavernCreaturesPackPromise,
     ]);
+
+    if (structuresModules) {
+      const [placerModule, lootModule] = structuresModules;
+      const seed = this.world.terrainGen.seed;
+      const placer = new placerModule.StructurePlacer(
+        seed,
+        (wx, wz) => this.world.terrainGen.getSurfaceHeight(wx, wz)
+      );
+      this.world.attachStructures(placer);
+      this.chests.setStructureLoot(new lootModule.StructureLootSource(placer, seed));
+    }
     for (const behavior of desertWildlifeBehaviors ?? []) {
       this.mobs.register(behavior as MobSpeciesBehavior<any, any>);
     }
