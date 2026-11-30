@@ -3,7 +3,7 @@
 Caveria keeps declarative game content in typed TypeScript catalogs and keeps behavior in gameplay modules.
 
 - `items/` contains categorized item definitions and validates them in `ItemRegistry.ts`.
-- `recipes/` contains crafting groups, cooking recipes, fuel values, and registry validation.
+- `recipes/` contains crafting groups, cooking recipes, fuel values, and registry validation. `RecipeIndex.ts` answers "what can I make with this stock" for the inventory panel: it splits the catalog into craftable and nearly-craftable recipes by grid size, without reading the crafting grid.
 - `loot/` contains fishing, mob, and block loot tables plus deterministic weighted rollers.
 - `effects/` contains status-effect identity, display metadata, and persistence bounds.
 - `consumables/` maps consumable items to action IDs, sounds, cooldowns, and returned containers.
