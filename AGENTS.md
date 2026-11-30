@@ -2,7 +2,7 @@
 
 ## Pull Requests
 
-- Mark every pull request for auto-merge once opened, when the environment supports it (for example `gh pr merge --auto`).
+- Mark every pull request for auto-merge once opened, when the environment supports it.
 - If auto-merge is unavailable or disallowed, open the PR normally and say it needs a manual merge.
 
 ## Performance
