@@ -268,6 +268,9 @@ export class MobManager implements MobRuntime {
     }
   }
 
+  /** Invoked when a creature is defeated through combat damage; used by advancement tracking. */
+  public onMobKilled: ((species: MobSpeciesId) => void) | null = null;
+
   public damage(hit: MobHit, amount: number, direction: THREE.Vector3): boolean {
     if (!this.combatEnabled) return false;
     const entity = this.entitiesById.get(hit.entityId);
@@ -281,6 +284,7 @@ export class MobManager implements MobRuntime {
     if (entity.health <= 0) {
       behavior.onDeath(entity, this);
       this.remove(entity.id);
+      this.onMobKilled?.(entity.species);
     }
     return true;
   }

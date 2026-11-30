@@ -1900,6 +1900,60 @@
       @media (prefers-reduced-motion: reduce) {
         body.title-menu canvas#game-canvas, .menu-splash { animation: none; }
       }
+
+      #advancement-toast {
+        position: fixed;
+        top: 72px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 40;
+        background: rgba(12, 14, 18, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 8px;
+        padding: 10px 18px;
+        color: #f4f6fa;
+        text-align: center;
+        pointer-events: none;
+        max-width: min(420px, 86vw);
+      }
+      #advancement-toast.hidden { display: none; }
+      #advancement-toast strong {
+        display: block;
+        font-size: 15px;
+        letter-spacing: 0.04em;
+      }
+      #advancement-toast span { font-size: 12px; opacity: 0.8; }
+
+      .pause-advancements {
+        margin-bottom: 12px;
+        max-height: 32vh;
+        overflow-y: auto;
+        text-align: left;
+        padding: 8px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.28);
+      }
+      .pause-advancements.hidden { display: none; }
+      .pause-advancements-heading {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        opacity: 0.75;
+        margin-bottom: 6px;
+      }
+      .advancement-row {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 4px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .advancement-row:first-child { border-top: 0; }
+      .advancement-row strong { font-size: 13px; }
+      .advancement-row span { font-size: 11px; opacity: 0.7; }
+      .advancement-row.locked strong { opacity: 0.45; }
+      .advancement-row.locked span { opacity: 0.4; }
     </style>
   </head>
   <body>
@@ -1931,6 +1985,7 @@
     <div id="status-pill">Survival · [E] Inventory · [C] Creative · [F] Fly</div>
     <button id="audio-toggle" type="button" title="Toggle procedural audio">🔊 Sound On [M]</button>
     <div id="save-status" aria-live="polite"></div>
+    <div id="advancement-toast" class="hidden" role="status" aria-live="polite"></div>
 
     <div id="hotbar-wrapper">
       <div id="selected-block-label">Torch</div>
@@ -2324,6 +2379,25 @@
 
             <details class="world-option-category">
               <summary class="world-option-category-summary">
+                <span class="world-category-title">Progression</span>
+                <span class="world-section-actions">
+                  <span class="world-settings-count" data-option-count="world-progress-options">1 / 1 on</span>
+                  <span class="world-disclosure-mark" aria-hidden="true"></span>
+                </span>
+              </summary>
+              <div class="world-option-list" id="world-progress-options">
+                <label class="world-option">
+                  <input id="world-advancements-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Advancements</strong>
+                    <small>Earn milestones for mining, crafting, exploring every biome, and defeating creatures. Unlocks show a toast and collect on the pause screen, saved per world. Off stops tracking; milestones already earned stay saved.</small>
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <details class="world-option-category">
+              <summary class="world-option-category-summary">
                 <span class="world-category-title">Crafting &amp; Storage</span>
                 <span class="world-section-actions">
                   <span class="world-settings-count" data-option-count="world-crafting-storage-options">2 / 2 on</span>
@@ -2417,6 +2491,10 @@
 
       <section id="pause-menu" class="menu-screen hidden">
         <div class="menu-heading">Game Menu</div>
+        <div id="pause-advancements" class="pause-advancements hidden">
+          <div class="pause-advancements-heading">Advancements</div>
+          <div id="pause-advancement-list" class="pause-advancement-list"></div>
+        </div>
         <div class="menu-stack">
           <button id="resume-button" class="voxel-button" type="button">Back to Game</button>
           <div class="menu-row">

@@ -48,6 +48,8 @@ interface BlockInteractionDependencies {
   onWaterTarget: (hit: VoxelHit | null) => void;
   onPlaceBed: (x: number, y: number, z: number) => boolean;
   getMiningSpeedMultiplier: () => number;
+  /** Notified when the player breaks a block (mined or creative); used by advancement tracking. */
+  onBlockBroken?: (blockId: BlockId) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export class BlockInteractionController {
   private readonly blockSupportRegistry: BlockSupportRegistry;
   private readonly onWaterTarget: (hit: VoxelHit | null) => void;
   private readonly onPlaceBed: (x: number, y: number, z: number) => boolean;
+  private readonly onBlockBroken?: (blockId: BlockId) => void;
   private readonly getMiningSpeedMultiplier: () => number;
   private readonly highlight: BlockHighlight;
   private readonly miningOverlay: MiningOverlay;
@@ -110,6 +113,7 @@ export class BlockInteractionController {
     this.onWaterTarget = deps.onWaterTarget;
     this.onPlaceBed = deps.onPlaceBed;
     this.getMiningSpeedMultiplier = deps.getMiningSpeedMultiplier;
+    this.onBlockBroken = deps.onBlockBroken;
     this.highlight = new BlockHighlight(deps.scene);
     this.miningOverlay = new MiningOverlay(deps.scene);
     this.miningBarEl = document.getElementById('mining-bar')!;
@@ -457,6 +461,7 @@ export class BlockInteractionController {
     this.world.setBlock(blockX, blockY, blockZ, BlockId.Air);
     this.particles.spawnBurst(blockX, blockY, blockZ, blockId);
     this.audio.playBreak(blockId);
+    this.onBlockBroken?.(blockId);
     if (!creativeMode) this.vitals.addExhaustion(0.025);
 
     if (spawnDropItem) {

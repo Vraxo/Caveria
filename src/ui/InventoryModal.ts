@@ -7,7 +7,7 @@ import {
 import { matchCraftingGrid } from '../items/Crafting';
 import { fillGridFromStock } from '../items/CraftingPlan';
 import { HOTBAR_SIZE, Inventory, TOTAL_INVENTORY_SLOTS } from '../items/Inventory';
-import { ArmorSlot, ITEMS, ItemStack } from '../items/Item';
+import { ArmorSlot, ITEMS, ItemId, ItemStack } from '../items/Item';
 import { ARMOR_SLOTS, MAX_ARMOR_POINTS, ArmorManager } from '../player/ArmorManager';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import { renderItemStackIntoSlot } from './Hotbar';
@@ -52,7 +52,8 @@ export class InventoryModal {
     onDropOverflow: (stack: ItemStack) => void,
     onRequestClose: () => void,
     private readonly fishingEnabled = true,
-    private readonly craftingEnabled = true
+    private readonly craftingEnabled = true,
+    private readonly onCraft?: (itemId: ItemId) => void
   ) {
     this.inventory = inventory;
     this.atlas = atlas;
@@ -562,6 +563,7 @@ export class InventoryModal {
           if (s.count <= 0) this.craftSlots[i] = null;
         }
       }
+      this.onCraft?.(output.id);
       return true;
     };
 
