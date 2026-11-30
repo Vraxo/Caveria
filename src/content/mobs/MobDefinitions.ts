@@ -11,6 +11,7 @@ export const SNAKE_ID = 'snake';
 export const LIZARD_ID = 'lizard';
 export const VULTURE_ID = 'vulture';
 export const POLAR_BEAR_ID = 'polar-bear';
+export const WANDERER_ID = 'wanderer';
 
 export interface MobDefinition {
   id: MobSpeciesId;
@@ -157,5 +158,17 @@ export const MOB_DEFINITIONS: Readonly<Record<string, MobDefinition>> = {
     despawnDistance: 58,
     spawnDelay: { minimum: 5, variance: 7 },
     lootTable: 'polar-bear',
+  },
+  [WANDERER_ID]: {
+    id: WANDERER_ID,
+    name: 'Wanderer',
+    tags: ['passive', 'surface'],
+    maxHealth: 10,
+    radius: 0.34,
+    height: 1.05,
+    maxPopulation: 2,
+    despawnDistance: 130,
+    spawnDelay: { minimum: 9, variance: 9 },
+    lootTable: 'wanderer',
   },
 };

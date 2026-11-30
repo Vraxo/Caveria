@@ -110,6 +110,20 @@ export class StructurePlacer {
     return this.structureKindAt(x, y, z) !== null;
   }
 
+  /**
+   * Footprint center of the surface ruin in this grid cell, or null when the
+   * cell has none. Settlement spawning (the wanderer NPC) uses this to anchor
+   * placement to generated structure sites.
+   */
+  public surfaceRuinSite(cellX: number, cellZ: number): { x: number; z: number } | null {
+    const layout = this.ruinLayout(cellX, cellZ);
+    if (!layout) return null;
+    return {
+      x: layout.originX + (layout.size >> 1),
+      z: layout.originZ + (layout.size >> 1),
+    };
+  }
+
   /** Which structure owns the cache at `(x, y, z)`, or `null` when none does. */
   public structureKindAt(x: number, y: number, z: number): StructureKind | null {
     const cellX = Math.floor(x / STRUCTURE_CELL_SIZE);
