@@ -7,7 +7,8 @@
 
 ## Performance
 
-- `npm run bench` runs the Node microbenchmarks in `bench/` (chunk generation, lighting, meshing). They measure CPU work only; frame-time and heap claims still need a browser profile. Do not add timing assertions or CI pass/fail thresholds to benchmarks — see `bench/README.md`.
+- Benchmarks are informational: no timing assertions, no CI pass/fail thresholds. See `bench/README.md`.
+- `npm run bench` covers CPU-side chunk generation, lighting, and meshing. Frame-time and heap claims still need a browser profile.
 
 ## Optional world systems
 
