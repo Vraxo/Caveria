@@ -1,5 +1,6 @@
 import { Input } from '../core/Input';
 import { HOTBAR_SIZE, Inventory } from '../items/Inventory';
+import { ENCHANTS } from '../enchanting/EnchantingRules';
 import { ITEMS, ItemId, ItemStack, createStack } from '../items/Item';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import { BlockId } from '../content/BlockId';
@@ -158,13 +159,16 @@ export function renderItemStackIntoSlot(
   }
 
   const def = ITEMS[stack.id];
-  slotEl.title = def.nutrition
+  const baseTitle = def.nutrition
     ? `${def.name} · Restores ${def.nutrition} hunger`
     : def.armorPoints
       ? armorProtectionEnabled
         ? `${def.name} · ${def.armorPoints} protection`
         : `${def.name} · Armor protection disabled in this world`
       : def.name;
+  slotEl.title = stack.enchant
+    ? `${baseTitle} · ${ENCHANTS[stack.enchant].name}`
+    : baseTitle;
 
   const img = document.createElement('img');
   img.className = 'slot-icon';
@@ -178,6 +182,13 @@ export function renderItemStackIntoSlot(
     countEl.className = 'slot-count';
     countEl.textContent = String(stack.count);
     slotEl.appendChild(countEl);
+  }
+
+  if (stack.enchant) {
+    const mark = document.createElement('span');
+    mark.className = 'slot-enchant-mark';
+    mark.textContent = '\u2726';
+    slotEl.appendChild(mark);
   }
 
   if (def.maxDurability !== undefined && stack.durability !== undefined && stack.durability < def.maxDurability) {

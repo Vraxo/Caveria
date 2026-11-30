@@ -36,6 +36,7 @@ export enum ItemId {
   Bed = BlockId.BedFoot,
   Chest = BlockId.Chest,
   Campfire = BlockId.Campfire,
+  EnchantingTable = BlockId.EnchantingTable,
 
   // Materials
   Stick = 100,
@@ -147,7 +148,12 @@ export interface ItemStack {
   id: ItemId;
   count: number;
   durability?: number;
+  /** Applied at an Enchanting Table; at most one per item. */
+  enchant?: EnchantId;
 }
+
+/** Applied enchantment ids; defined alongside the stack that carries them. */
+export type EnchantId = 'sharpened' | 'efficient' | 'reinforced';
 
 export type ItemCatalog = Partial<Record<ItemId, ItemDefinition>>;
 

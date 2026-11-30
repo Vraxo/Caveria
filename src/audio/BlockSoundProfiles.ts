@@ -15,6 +15,7 @@ const PROFILES: Partial<Record<BlockId, BlockSoundMaterial>> = {
   [BlockId.SpruceLog]: 'wood',
   [BlockId.OakPlanks]: 'wood',
   [BlockId.CraftingTable]: 'wood',
+  [BlockId.EnchantingTable]: 'wood',
   [BlockId.OakLeaves]: 'leaves',
   [BlockId.SpruceLeaves]: 'leaves',
   [BlockId.Glass]: 'glass',

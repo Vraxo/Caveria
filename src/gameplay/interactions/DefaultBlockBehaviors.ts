@@ -12,6 +12,7 @@ interface DefaultBlockBehaviorDependencies {
   onOpenWorkbench: () => void;
   onOpenFurnace: (x: number, y: number, z: number) => void;
   onOpenChest: (x: number, y: number, z: number) => void;
+  onOpenEnchanting: (x: number, y: number, z: number) => void;
   onUseBed: (x: number, y: number, z: number) => void;
   onFurnaceBroken: (x: number, y: number, z: number) => void;
   onChestBroken: (x: number, y: number, z: number) => void;
@@ -33,6 +34,7 @@ export function createDefaultBlockBehaviorRegistries(
     .register(BLOCK_USE.crafting, () => deps.onOpenWorkbench())
     .register(BLOCK_USE.furnace, (hit) => at(hit, deps.onOpenFurnace))
     .register(BLOCK_USE.chest, (hit) => at(hit, deps.onOpenChest))
+    .register(BLOCK_USE.enchanting, (hit) => at(hit, deps.onOpenEnchanting))
     .register(BLOCK_USE.bed, (hit) => at(hit, deps.onUseBed));
 
   const breakRegistry = new BlockBreakBehaviorRegistry()

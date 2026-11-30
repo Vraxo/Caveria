@@ -11,4 +11,5 @@ export const HOTBAR_BLOCKS: BlockId[] = [
   BlockId.CaveShroom,
   BlockId.Furnace,
   BlockId.CraftingTable,
+  BlockId.EnchantingTable,
 ];

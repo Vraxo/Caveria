@@ -109,7 +109,7 @@ describe('TexturePacks', () => {
     ]);
   });
 
-  it('ships valid packs.json and all 51 16x16 PNG tiles in default and ocd packs', () => {
+  it('ships valid packs.json and all 53 16x16 PNG tiles in default and ocd packs', () => {
     const packsPath = path.resolve(process.cwd(), 'public/texture-packs/packs.json');
     const manifest = JSON.parse(fs.readFileSync(packsPath, 'utf8')) as Array<{ id: string }>;
     expect(manifest.map((p) => p.id)).toContain('default');

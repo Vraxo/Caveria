@@ -29,6 +29,7 @@ export const BLOCK_ITEM_DEFINITIONS: ItemCatalog = {
   [ItemId.Torch]: blockItem(BlockId.Torch),
   [ItemId.GlowCrystal]: blockItem(BlockId.GlowCrystal),
   [ItemId.CraftingTable]: blockItem(BlockId.CraftingTable),
+  [ItemId.EnchantingTable]: blockItem(BlockId.EnchantingTable),
   [ItemId.Sandstone]: blockItem(BlockId.Sandstone),
   [ItemId.Cactus]: blockItem(BlockId.Cactus),
   [ItemId.SnowGrass]: blockItem(BlockId.SnowGrass),

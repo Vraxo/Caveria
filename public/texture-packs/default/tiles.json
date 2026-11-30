@@ -255,6 +255,16 @@
       "file": "lit_campfire.png",
       "tile": "LitCampfire",
       "index": 50
+    },
+    {
+      "file": "enchanting_table_top.png",
+      "tile": "EnchantingTableTop",
+      "index": 51
+    },
+    {
+      "file": "enchanting_table_side.png",
+      "tile": "EnchantingTableSide",
+      "index": 52
     }
   ]
 }

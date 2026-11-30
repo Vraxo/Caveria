@@ -513,6 +513,11 @@
         height: 100%;
       }
 
+      .slot-enchant-mark {
+        position: absolute; top: 0; left: 2px; font-size: 10px; line-height: 1;
+        color: #d8b4fe; text-shadow: 0 1px 1px #000; pointer-events: none;
+      }
+
       .hotbar-key {
         position: absolute;
         top: 2px;
@@ -522,6 +527,22 @@
         text-shadow: 1px 1px 0 #000;
         pointer-events: none;
       }
+
+      /* Enchanting Table Modal */
+      #enchant-modal .inv-window { width: min(94vw, 620px); }
+      #enchant-selected {
+        display: flex; align-items: center; gap: 12px; min-height: 52px;
+        padding: 0 24px 10px;
+      }
+      .enchant-selected-hint, .enchant-action-hint { opacity: 0.7; font-size: 13px; padding: 0 24px 8px; }
+      .enchant-selected-slot { flex: 0 0 auto; }
+      .enchant-selected-lines { font-size: 14px; }
+      .enchant-selected-enchant { margin-top: 4px; font-size: 13px; color: #d8b4fe; }
+      #enchant-action-list { display: flex; flex-direction: column; gap: 8px; padding: 0 24px 12px; }
+      .enchant-action-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .enchant-action-text strong { font-size: 14px; }
+      .enchant-action-text span { font-size: 12px; opacity: 0.8; }
+      .enchant-slot-selected { outline: 2px solid #d8b4fe; outline-offset: -2px; }
 
       /* Wanderer Trade Modal */
       #trade-modal .inv-window { width: min(92vw, 560px); }
@@ -2187,6 +2208,26 @@
       </div>
     </div>
 
+    <div id="enchant-modal" class="hidden">
+      <div class="inv-window enchant-window">
+        <div class="inv-header">
+          <div class="inv-title" id="enchant-modal-title">Enchanting Table</div>
+          <div class="inv-header-actions">
+            <button id="enchant-close-btn" class="inv-close" type="button">Resume</button>
+          </div>
+        </div>
+        <div class="inv-section-label">Tool</div>
+        <div id="enchant-selected"></div>
+        <div class="inv-section-label">Actions</div>
+        <div id="enchant-action-list"></div>
+        <div class="inv-section-label">Backpack</div>
+        <div id="enchant-backpack-grid"></div>
+        <div class="inv-section-label">Hotbar</div>
+        <div id="enchant-hotbar-grid"></div>
+        <div id="enchant-modal-tip" class="inv-footer-tip">Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool.</div>
+      </div>
+    </div>
+
     <div id="trade-modal" class="hidden">
       <div class="inv-window trade-window">
         <div class="inv-header">
@@ -2552,7 +2593,7 @@
               <summary class="world-option-category-summary">
                 <span class="world-category-title">Crafting &amp; Storage</span>
                 <span class="world-section-actions">
-                  <span class="world-settings-count" data-option-count="world-crafting-storage-options">2 / 2 on</span>
+                  <span class="world-settings-count" data-option-count="world-crafting-storage-options">3 / 3 on</span>
                   <span class="world-disclosure-mark" aria-hidden="true"></span>
                 </span>
               </summary>
@@ -2569,6 +2610,13 @@
                   <span class="world-option-copy">
                     <strong>Chest Storage</strong>
                     <small>Open and use placed chests. Off gates chest access and keeps saved contents dormant; camel storage remains available.</small>
+                  </span>
+                </label>
+                <label class="world-option">
+                  <input id="world-enchanting-input" type="checkbox" checked />
+                  <span class="world-option-copy">
+                    <strong>Enchanting Table</strong>
+                    <small>Repair, upgrade, and enchant tools at an Enchanting Table. Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool. Off blocks the table screen; already-enchanted items keep their properties.</small>
                   </span>
                 </label>
               </div>

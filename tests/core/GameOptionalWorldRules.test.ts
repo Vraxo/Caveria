@@ -92,6 +92,46 @@ describe('Game optional world rules', () => {
     expect(openInventory).toHaveBeenCalledWith(2);
   });
 
+  it('blocks the enchanting table screen while the enchanting mechanic is disabled', () => {
+    const clearTarget = vi.fn();
+    const open = vi.fn(() => true);
+    const openGameplayModal = vi.fn();
+    const game = Object.assign(Object.create(Game.prototype) as object, {
+      enchantingEnabled: false,
+      interactions: { clearTarget },
+      enchantModal: { open, isOpen: false },
+      audio: { playInventoryOpen: vi.fn() },
+      overlay: { openGameplayModal },
+    });
+
+    invokePrivate('openEnchantingScreen', game, 1, 2, 3);
+
+    expect(open).not.toHaveBeenCalled();
+    expect(clearTarget).not.toHaveBeenCalled();
+    expect(openGameplayModal).not.toHaveBeenCalled();
+  });
+
+  it('opens the enchanting table screen when the mechanic is enabled', () => {
+    const clearTarget = vi.fn();
+    const open = vi.fn(() => true);
+    const playInventoryOpen = vi.fn();
+    const openGameplayModal = vi.fn();
+    const game = Object.assign(Object.create(Game.prototype) as object, {
+      enchantingEnabled: true,
+      interactions: { clearTarget },
+      enchantModal: { open, isOpen: false },
+      audio: { playInventoryOpen },
+      overlay: { openGameplayModal },
+    });
+
+    invokePrivate('openEnchantingScreen', game, 4, 5, 6);
+
+    expect(clearTarget).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+    expect(playInventoryOpen).toHaveBeenCalledOnce();
+    expect(openGameplayModal).toHaveBeenCalledOnce();
+  });
+
   it('does not permit Creative mode when world access is disabled', () => {
     const audio = { playModeToggle: vi.fn() };
     const overlay = { updateStatus: vi.fn() };

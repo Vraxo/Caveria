@@ -103,6 +103,13 @@ export const BASE_BLOCKS: BlockCatalog = {
     preferredTool: 'axe',
     useBehavior: BLOCK_USE.crafting,
   }),
+  [BlockId.EnchantingTable]: defineBlock(BlockId.EnchantingTable, {
+    name: 'Enchanting Table',
+    hardness: 2.2,
+    faces: columnFaces(TileIndex.EnchantingTableSide, TileIndex.EnchantingTableTop, TileIndex.OakPlanks),
+    preferredTool: 'axe',
+    useBehavior: BLOCK_USE.enchanting,
+  }),
   [BlockId.Furnace]: defineBlock(BlockId.Furnace, {
     name: 'Furnace',
     hardness: 2.8,

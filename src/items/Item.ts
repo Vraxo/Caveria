@@ -8,7 +8,9 @@ export { ITEMS } from '../content/items/ItemRegistry';
 export * from './ItemTypes';
 
 export function getAttackDamage(stack: ItemStack | null): number {
-  return stack ? (ITEMS[stack.id].attackDamage ?? 1) : 1;
+  if (!stack) return 1;
+  const base = ITEMS[stack.id].attackDamage ?? 1;
+  return base + (stack.enchant === 'sharpened' ? 2 : 0);
 }
 
 export function getFoodStats(stack: ItemStack | null): { nutrition: number; saturation: number } | null {
@@ -51,7 +53,8 @@ export function getMiningStats(
 
   let speedMultiplier = 1.0;
   if (toolMatches && itemDef) {
-    speedMultiplier = itemDef.miningSpeed;
+    speedMultiplier = itemDef.miningSpeed
+      * (heldStack?.enchant === 'efficient' ? 2 : 1);
   }
 
   // Classic Minecraft rule: mining a pickaxe-required block with bare hands takes ~3.3x longer and yields no drop

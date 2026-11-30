@@ -43,4 +43,5 @@ export enum BlockId {
   ShroomGrowing = 40,
   Campfire = 41,
   LitCampfire = 42,
+  EnchantingTable = 43,
 }

@@ -70,6 +70,7 @@ import {
 } from '../rendering/WeatherEnvironment';
 import { ChestModal } from '../ui/ChestModal';
 import { TradeModal } from '../ui/TradeModal';
+import { EnchantModal } from '../ui/EnchantModal';
 import { DebugHud } from '../ui/DebugHud';
 import { FurnaceModal } from '../ui/FurnaceModal';
 import { GameOverlayController } from '../ui/GameOverlayController';
@@ -132,6 +133,7 @@ export class Game {
   private readonly furnaceModal: FurnaceModal;
   private readonly chestModal: ChestModal;
   private readonly tradeModal: TradeModal;
+  private readonly enchantModal: EnchantModal;
   private readonly debugHud: DebugHud;
   private readonly overlay: GameOverlayController;
   private readonly touchControls: TouchControls;
@@ -139,6 +141,7 @@ export class Game {
   private readonly initialSpawnPos: THREE.Vector3;
   private readonly featureProfile: WorldFeatureProfile;
   private readonly craftingEnabled: boolean;
+  private readonly enchantingEnabled: boolean;
   private readonly chestStorageEnabled: boolean;
   private readonly creativeModeAccessEnabled: boolean;
   private readonly structuresEnabled: boolean;
@@ -245,6 +248,7 @@ export class Game {
     const savedGame = this.persistence.load();
     this.featureProfile = savedGame?.featureProfile ?? requestedFeatureProfile;
     this.craftingEnabled = isMechanicEnabled(this.featureProfile, 'crafting');
+    this.enchantingEnabled = isMechanicEnabled(this.featureProfile, 'enchanting');
     this.chestStorageEnabled = isMechanicEnabled(this.featureProfile, 'chest-storage');
     this.creativeModeAccessEnabled = isMechanicEnabled(this.featureProfile, 'creative-mode');
     this.structuresEnabled = isMechanicEnabled(this.featureProfile, 'structures');
@@ -407,6 +411,7 @@ export class Game {
       },
       onOpenFurnace: (x, y, z) => this.openFurnaceScreen(x, y, z),
       onOpenChest: (x, y, z) => this.openChestScreen(x, y, z),
+      onOpenEnchanting: (x, y, z) => this.openEnchantingScreen(x, y, z),
       onUseBed: (x, y, z) => this.beds?.use(x, y, z),
       onFurnaceBroken: (x, y, z) => this.furnaces.breakAt(x, y, z),
       onChestBroken: (x, y, z) => this.breakChestAt(x, y, z),
@@ -489,6 +494,12 @@ export class Game {
       () => this.audio.playPickup(),
       () => this.closeTradeAndResume()
     );
+    this.enchantModal = new EnchantModal(
+      this.inventory,
+      this.atlas,
+      () => this.audio.playCraft(),
+      () => this.closeEnchantAndResume()
+    );
     this.debugHud = new DebugHud();
     this.movementAudio = new MovementAudioController(this.audio, this.player, this.world);
     this.atmosphere = new AtmosphereController(
@@ -507,7 +518,7 @@ export class Game {
       inventoryModal: this.inventoryModal,
       isGameplayModalOpen: () =>
         this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
-        || this.tradeModal.isOpen,
+        || this.tradeModal.isOpen || this.enchantModal.isOpen,
       currentWorld: {
         worldId,
         worldName: savedGame?.worldName ?? worldName,
@@ -1128,6 +1139,7 @@ export class Game {
               && !this.furnaceModal.isOpen
               && !this.chestModal.isOpen
               && !this.tradeModal.isOpen
+              && !this.enchantModal.isOpen
               && this.hotbar.selectedStack?.id === ItemId.FishingRod
               && !this.vitals.dead),
         },
@@ -1309,6 +1321,20 @@ export class Game {
     this.overlay.resumeGameplay();
   }
 
+  private openEnchantingScreen(_x: number, _y: number, _z: number): void {
+    if (!this.enchantingEnabled) return;
+    this.interactions.clearTarget();
+    if (!this.enchantModal.open()) return;
+    this.audio.playInventoryOpen();
+    this.overlay.openGameplayModal();
+  }
+
+  private closeEnchantAndResume(): void {
+    this.audio.playInventoryClose();
+    this.enchantModal.close();
+    this.overlay.resumeGameplay();
+  }
+
   private breakChestAt(x: number, y: number, z: number): void {
     if (this.chestModal.isOpenAt(x, y, z)) this.closeChestAndResume();
     this.chests.breakAt(x, y, z);
@@ -1453,7 +1479,7 @@ export class Game {
 
     const modalOpen =
       this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
-      || this.tradeModal.isOpen;
+      || this.tradeModal.isOpen || this.enchantModal.isOpen;
     this.touchControls.setVisible(
       this.input.isTouchGameplay && !modalOpen && !this.vitals.dead
     );
@@ -1468,12 +1494,13 @@ export class Game {
     // Toggle workstation/inventory screens with [E] or close with [Escape].
     if (
       this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
-      || this.tradeModal.isOpen
+      || this.tradeModal.isOpen || this.enchantModal.isOpen
     ) {
       if (this.input.consumeKeyPress('KeyE') || this.input.consumeKeyPress('Escape')) {
         if (this.furnaceModal.isOpen) this.closeFurnaceAndResume();
         else if (this.chestModal.isOpen) this.closeChestAndResume();
         else if (this.tradeModal.isOpen) this.closeTradeAndResume();
+        else if (this.enchantModal.isOpen) this.closeEnchantAndResume();
         else this.closeInventoryAndResume();
       }
     } else if (this.input.isPointerLocked && this.input.consumeKeyPress('KeyE')) {
@@ -1485,7 +1512,8 @@ export class Game {
       !this.inventoryModal.isOpen &&
       !this.furnaceModal.isOpen &&
       !this.chestModal.isOpen &&
-      !this.tradeModal.isOpen
+      !this.tradeModal.isOpen &&
+      !this.enchantModal.isOpen
     ) {
       if (!(this.camelRiding?.isRiding ?? false) && this.input.consumeKeyPress('KeyF')) {
         this.player.flyMode = !this.player.flyMode;
@@ -1587,6 +1615,7 @@ export class Game {
       !this.furnaceModal.isOpen &&
       !this.chestModal.isOpen &&
       !this.tradeModal.isOpen &&
+      !this.enchantModal.isOpen &&
       this.interactions.activelyMining;
 
     this.heldItemView.setEquipped(this.hotbar.selectedStack);

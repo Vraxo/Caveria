@@ -11,6 +11,7 @@ import {
 import { CHEST_SLOT_COUNT, type ChestStateSnapshot } from '../gameplay/ChestManager';
 import type { FurnaceStateSnapshot } from '../gameplay/FurnaceManager';
 import { ArmorSlot, ItemStack, ITEMS } from '../items/Item';
+import { sanitizeEnchant } from '../enchanting/EnchantingRules';
 import { TOTAL_INVENTORY_SLOTS } from '../items/Inventory';
 import { BlockId } from '../content/BlockId';
 import { CHUNK_HEIGHT } from '../world/Chunk';
@@ -205,7 +206,10 @@ export class WorldPersistence {
           def.maxDurability === undefined
             ? undefined
             : Math.max(1, Math.min(def.maxDurability, Math.floor(finite(stack.durability, def.maxDurability))));
-        inventory[i] = { id: stack.id, count, durability };
+        const entry: ItemStack = { id: stack.id, count, durability };
+        const enchant = sanitizeEnchant(stack.enchant, stack.id);
+        if (enchant) entry.enchant = enchant;
+        inventory[i] = entry;
       }
     }
 
@@ -231,13 +235,16 @@ export class WorldPersistence {
     const sanitizeStack = (stack: ItemStack | null | undefined): ItemStack | null => {
       if (!stack || !ITEMS[stack.id]) return null;
       const definition = ITEMS[stack.id];
-      return {
+      const cleaned: ItemStack = {
         id: stack.id,
         count: Math.max(1, Math.min(definition.maxStack, Math.floor(finite(stack.count, 1)))),
         durability: definition.maxDurability === undefined
           ? undefined
           : Math.max(1, Math.min(definition.maxDurability, Math.floor(finite(stack.durability, definition.maxDurability)))),
       };
+      const enchant = sanitizeEnchant(stack.enchant, stack.id);
+      if (enchant) cleaned.enchant = enchant;
+      return cleaned;
     };
     const furnaces: FurnaceStateSnapshot[] = [];
     if (Array.isArray(raw.furnaces)) {

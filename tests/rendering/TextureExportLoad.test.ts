@@ -93,9 +93,9 @@ describe('generated tile files', () => {
     expect(manifest.tiles[0]).toEqual({ file: 'grass_top.png', tile: 'GrassTop', index: 0 });
     expect(manifest.tiles[3]).toEqual({ file: 'stone.png', tile: 'Stone', index: 3 });
     expect(manifest.tiles.at(-1)).toEqual({
-      file: 'lit_campfire.png',
-      tile: 'LitCampfire',
-      index: 50,
+      file: 'enchanting_table_side.png',
+      tile: 'EnchantingTableSide',
+      index: 52,
     });
     const indices = manifest.tiles.map((entry) => entry.index);
     expect(indices).toEqual([...indices].sort((a, b) => a - b));

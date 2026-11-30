@@ -104,6 +104,52 @@ export function paintStructureTextures(drawTile: TileDrawer): void {
       }
     });
 
+    // Enchanting Table Top (oak border, dark inset, amethyst diamond inlay)
+    drawTile(TileIndex.EnchantingTableTop, (px, rng) => {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const border = x <= 1 || x >= 14 || y <= 1 || y >= 14;
+          const dx = Math.abs(x - 7.5);
+          const dy = Math.abs(y - 7.5);
+          const diamond = dx + dy <= 4;
+          const diamondEdge = dx + dy >= 3.2 && dx + dy <= 4;
+          const n = (rng() - 0.5) * 10;
+          if (border) {
+            px(x, y, [clampByte(126 + n), clampByte(92 + n), clampByte(52 + n), 255]);
+          } else if (diamondEdge) {
+            px(x, y, [clampByte(88 + n), clampByte(52 + n), clampByte(120 + n), 255]);
+          } else if (diamond) {
+            px(x, y, [clampByte(178 + n), clampByte(120 + n), clampByte(236 + n), 255]);
+          } else {
+            px(x, y, [clampByte(64 + n), clampByte(48 + n), clampByte(74 + n), 255]);
+          }
+        }
+      }
+    });
+
+    // Enchanting Table Side (planks, dark rim, small amethyst accent)
+    drawTile(TileIndex.EnchantingTableSide, (px, rng) => {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const n = (rng() - 0.5) * 10;
+          if (y <= 2) {
+            px(x, y, [clampByte(96 + n), clampByte(66 + n), clampByte(118 + n), 255]);
+          } else if (x === 0 || x === 15) {
+            px(x, y, [clampByte(104 + n), clampByte(74 + n), clampByte(42 + n), 255]);
+          } else if (x >= 6 && x <= 9 && y >= 6 && y <= 9) {
+            const center = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+            px(x, y, center <= 1.5
+              ? [clampByte(198 + n), clampByte(140 + n), clampByte(248 + n), 255]
+              : [clampByte(96 + n), clampByte(58 + n), clampByte(128 + n), 255]);
+          } else {
+            const seam = y % 4 === 3;
+            const base: [number, number, number] = seam ? [96, 70, 110] : [178, 142, 90];
+            px(x, y, varyColor(base, n));
+          }
+        }
+      }
+    });
+
     drawTile(TileIndex.FurnaceTop, (px, rng) => {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
         const edge = x < 2 || x > 13 || y < 2 || y > 13;
