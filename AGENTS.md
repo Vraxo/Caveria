@@ -1,5 +1,14 @@
 # Agent Guidelines
 
+## Content direction
+
+- Caveria has no established fantasy theme yet; existing creatures (cave crawlers, crystal
+  mites, desert wildlife) are placeholder-flavored content, not canon.
+- Keep new content theme-neutral: generic materials, archetypes, and supplies — no lore,
+  factions, pantheons, or named ancient civilizations — until a direction is chosen and
+  this section is replaced by a short style guide.
+- World structures follow this rule; see `src/Structures/README.md`.
+
 ## Pull Requests
 
 - Mark every pull request for auto-merge once opened, when the environment supports it.

@@ -18,8 +18,9 @@ sites that give exploration a payoff without assuming any particular fantasy fla
   dry ground above the roof.
 
 Both kinds are deliberately understated: plain stone construction and supplies, no lore
-or faction dressing. richer or themed structure kinds can be added later as new layouts
-behind the same placement contract.
+or faction dressing. This follows the project-wide theme-neutral content rule in
+`AGENTS.md`; richer or themed structure kinds can be added later as new layouts behind
+the same placement contract.
 
 ## Placement contract
 
