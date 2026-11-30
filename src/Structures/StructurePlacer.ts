@@ -124,6 +124,20 @@ export class StructurePlacer {
     };
   }
 
+  /**
+   * Interior center of the buried vault in this grid cell, or null when the
+   * cell has none. Boss-encounter spawning anchors to these sealed rooms.
+   */
+  public vaultSite(cellX: number, cellZ: number): { x: number; y: number; z: number } | null {
+    const layout = this.vaultLayout(cellX, cellZ);
+    if (!layout) return null;
+    return {
+      x: layout.originX + (layout.size >> 1),
+      y: layout.baseY + 1,
+      z: layout.originZ + (layout.size >> 1),
+    };
+  }
+
   /** Which structure owns the cache at `(x, y, z)`, or `null` when none does. */
   public structureKindAt(x: number, y: number, z: number): StructureKind | null {
     const cellX = Math.floor(x / STRUCTURE_CELL_SIZE);

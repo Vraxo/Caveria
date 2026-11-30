@@ -32,6 +32,8 @@ const featureMocks = vi.hoisted(() => ({
   cavernBehaviors: [{ species: 'crystal-mite' }, { species: 'cave-crawler' }],
   wandererConstructions: vi.fn(),
   wandererBehavior: { species: 'wanderer' },
+  sentinelConstructions: vi.fn(),
+  sentinelBehavior: { species: 'vault-sentinel' },
 }));
 
 vi.mock('../../src/trading/WandererSpecies', () => ({
@@ -39,6 +41,15 @@ vi.mock('../../src/trading/WandererSpecies', () => ({
     public constructor(...args: unknown[]) {
       featureMocks.wandererConstructions(...args);
       return featureMocks.wandererBehavior as never;
+    }
+  },
+}));
+
+vi.mock('../../src/bosses/VaultSentinelSpecies', () => ({
+  VaultSentinelSpecies: class {
+    public constructor(...args: unknown[]) {
+      featureMocks.sentinelConstructions(...args);
+      return featureMocks.sentinelBehavior as never;
     }
   },
 }));
@@ -266,7 +277,7 @@ describe('Game optional feature initialization', () => {
       featureMocks.behaviors.length
       + featureMocks.surfaceBehaviors.length
       + featureMocks.cavernBehaviors.length
-      + 1 // wanderer (trading on by default)
+      + 2 // wanderer + vault sentinel (trading and bosses on by default)
     );
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
   });
@@ -293,6 +304,7 @@ describe('Game optional feature initialization', () => {
       ...featureMocks.surfaceBehaviors,
       ...featureMocks.cavernBehaviors,
       featureMocks.wandererBehavior,
+      featureMocks.sentinelBehavior,
     ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(statusEffects.attachTemperature.mock.invocationCallOrder[0])
@@ -328,6 +340,7 @@ describe('Game optional feature initialization', () => {
       ...featureMocks.surfaceBehaviors,
       ...featureMocks.cavernBehaviors,
       featureMocks.wandererBehavior,
+      featureMocks.sentinelBehavior,
     ]);
     expect(mobs.restore).toHaveBeenCalledWith([{ id: 7, species: 'camel' }]);
     expect(mobs.register.mock.invocationCallOrder[0])
@@ -352,6 +365,7 @@ describe('Game optional feature initialization', () => {
       ...featureMocks.behaviors,
       ...featureMocks.cavernBehaviors,
       featureMocks.wandererBehavior,
+      featureMocks.sentinelBehavior,
     ]);
   });
 
@@ -371,6 +385,7 @@ describe('Game optional feature initialization', () => {
       ...featureMocks.behaviors,
       ...featureMocks.surfaceBehaviors,
       featureMocks.wandererBehavior,
+      featureMocks.sentinelBehavior,
     ]);
   });
 
@@ -617,6 +632,30 @@ describe('Game optional feature initialization', () => {
     await initializeOptionalFeatures(game);
 
     expect(featureMocks.wandererConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('loads the vault sentinel when the bosses mechanic is enabled', async () => {
+    const { game } = createUninitializedGame(DEFAULT_WORLD_FEATURE_PROFILE);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.sentinelConstructions).toHaveBeenCalledOnce();
+  });
+
+  it('skips the vault sentinel when bosses are disabled', async () => {
+    const profile = setMechanicEnabled(
+      DEFAULT_WORLD_FEATURE_PROFILE,
+      'bosses',
+      false
+    );
+    const { game, mobs } = createUninitializedGame(profile);
+
+    await initializeOptionalFeatures(game);
+
+    expect(featureMocks.sentinelConstructions).not.toHaveBeenCalled();
+    expect(mobs.register.mock.calls.map(([behavior]) => behavior)).not.toContain(
+      featureMocks.sentinelBehavior
+    );
   });
 
   it('skips the wanderer NPC when trading is disabled', async () => {
