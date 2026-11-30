@@ -5,6 +5,8 @@ import {
   type BiomeSelectionProfile,
 } from '../Biomes/BiomeTypes';
 import type { SerializedVoxelEdit } from '../persistence/WorldPersistence';
+// Type-only: disabled worlds never load the Structures feature at runtime.
+import type { StructurePlacer } from '../Structures/StructurePlacer';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import {
   VoxelLightUniforms,
@@ -50,6 +52,11 @@ interface CompletedMeshJob extends MeshedChunk {
 export interface WorldOptions {
   /** Test seam: inject a pipeline backed by in-process workers. */
   readonly meshPipeline?: MeshPipeline;
+  /**
+   * Forwards the world's `structures` mechanic to chunk workers so they dynamically load the
+   * structure placer. The main-thread placer arrives separately via {@link World.attachStructures}.
+   */
+  readonly structuresEnabled?: boolean;
 }
 
 function yieldToBrowserFrame(): Promise<void> {
@@ -100,7 +107,12 @@ export class World {
     this.scene = scene;
     this.atlas = atlas;
     this.terrainGen = new TerrainGen(seed, undefined, undefined, biomeSize, biomeSelection);
-    this.chunkPipeline = new ChunkPipeline(seed, biomeSize, biomeSelection);
+    this.chunkPipeline = new ChunkPipeline(
+      seed,
+      biomeSize,
+      biomeSelection,
+      options.structuresEnabled ?? false
+    );
     this.meshPipeline = options.meshPipeline ?? new MeshPipeline();
     this.renderDistanceChunks = Math.max(1, Math.floor(renderDistance));
     this.lightUniforms = createVoxelLightUniforms();
@@ -128,6 +140,14 @@ export class World {
 
   public get renderDistance(): number {
     return this.renderDistanceChunks;
+  }
+
+  /**
+   * Injects the dynamically loaded structure placer for synchronous generation. Must run before
+   * the first chunk is generated; chunk workers receive the equivalent flag at construction.
+   */
+  public attachStructures(placer: StructurePlacer): void {
+    this.terrainGen.attachStructures(placer);
   }
 
   /** True when chunk meshing runs on worker threads rather than inside `updateStreaming`. */

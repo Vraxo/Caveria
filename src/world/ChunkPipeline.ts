@@ -10,13 +10,9 @@ export interface GeneratedChunkData {
   data: Uint8Array;
 }
 
-interface WorkerResponse {
-  type: 'generated';
-  requestId: number;
-  cx: number;
-  cz: number;
-  data: ArrayBuffer;
-}
+type WorkerResponse =
+  | { type: 'generated'; requestId: number; cx: number; cz: number; data: ArrayBuffer }
+  | { type: 'failed'; requestId: number; message: string };
 
 interface PendingRequest {
   workerIndex: number;
@@ -44,7 +40,8 @@ export class ChunkPipeline {
   constructor(
     private readonly seed: number,
     private readonly biomeSize: BiomeSize,
-    private readonly biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE
+    private readonly biomeSelection: BiomeSelectionProfile = DEFAULT_BIOME_SELECTION_PROFILE,
+    private readonly structuresEnabled = false
   ) {
     this.supported = typeof Worker !== 'undefined';
     if (!this.supported) return;
@@ -61,11 +58,15 @@ export class ChunkPipeline {
         const slot: WorkerSlot = { worker, inFlight: 0 };
         worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
           const response = event.data;
-          if (response.type !== 'generated') return;
+          if (response.type !== 'generated' && response.type !== 'failed') return;
           const pending = this.pending.get(response.requestId);
           if (!pending) return;
           this.pending.delete(response.requestId);
           slot.inFlight = Math.max(0, slot.inFlight - 1);
+          if (response.type === 'failed') {
+            pending.reject(new Error(response.message));
+            return;
+          }
           pending.resolve({
             cx: response.cx,
             cz: response.cz,
@@ -124,6 +125,7 @@ export class ChunkPipeline {
         biomeSize: this.biomeSize,
         enabledSurfaceBiomes: [...this.biomeSelection.enabledSurfaceBiomes],
         enabledCavernBiomes: [...this.biomeSelection.enabledCavernBiomes],
+        structuresEnabled: this.structuresEnabled,
         cx,
         cz,
       });

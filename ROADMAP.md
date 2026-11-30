@@ -22,24 +22,13 @@ Caveria is a playable voxel survival sandbox with:
 
 ## Priorities
 
-### P1 — World structures (exploration payoff)
+### P1 — World structures (shipped)
 
-Terrain is currently pure noise plus biome decorators; nothing in the world rewards
-walking somewhere new. Add a small set of deterministic, seed-stable structures:
-
-- Surface ruins, sunken sites, and buried vaults; a rare dungeon or mineshaft tier
-  for the cavern layer.
-- Structure chests pull from existing loot tables (`src/content/loot/`), so loot
-  rules, `loot-drops`, and storage options keep working unchanged.
-- Placement runs inside `TerrainGen`/`ChunkPipeline` so synchronous and worker
-  generation agree (same constraint as biome selection, see the biome checklist in
-  `src/features/README.md`).
-- Structure presence is a per-world option gated with dynamic import, following the
-  extension checklist in `src/features/README.md` (profile v15, migration defaults,
-  dormant state, enabled/disabled tests).
-
-Why first: it reuses mature systems (loot, chests, feature profiles, worldgen tests)
-and unlocks the biggest visible gameplay gap.
+Implemented as the `structures` world mechanic (profile v15): deterministic surface
+ruins and buried vaults with one-time loot caches, dynamically loaded in `src/Structures/`
+and documented in `src/features/README.md`. Follow-up ideas if exploration needs more
+depth: a rare cavern-tier site, structure variants per biome, and map/compass support
+for finding them (see P4).
 
 ### P2 — Browser performance harness (close the documented gap)
 
