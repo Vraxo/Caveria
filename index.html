@@ -586,8 +586,18 @@
       .trade-have { font-size: 13px; opacity: 0.85; margin-left: auto; white-space: nowrap; }
       .trade-stock { font-size: 11px; opacity: 0.85; color: #9be7a0; white-space: nowrap; }
       .trade-stock.sold-out { color: #f0a8a8; }
+      .trade-count-original { font-size: 11px; opacity: 0.6; text-decoration: line-through; white-space: nowrap; }
       .trade-btn { padding: 6px 12px; font-size: 13px; }
       .trade-btn:disabled { opacity: 0.4; cursor: default; }
+      .trade-haggle {
+        display: flex; align-items: center; gap: 10px;
+        background: rgba(0, 0, 0, 0.25); border: 1px dashed rgba(255, 255, 255, 0.18);
+        border-radius: 10px; padding: 8px 10px; font-size: 13px;
+      }
+      .trade-discount { opacity: 0.9; white-space: nowrap; }
+      .trade-discount.discounted { color: #9be7a0; }
+      .trade-haggle-result { font-size: 12px; opacity: 0.85; }
+      .trade-haggle-btn { margin-left: auto; white-space: nowrap; }
 
       /* Inventory & Crafting Modal (E) */
       #inventory-modal,
@@ -2315,7 +2325,7 @@
         </div>
         <div class="inv-section-label">Offers</div>
         <div id="trade-offer-list"></div>
-        <div id="trade-modal-tip" class="inv-footer-tip">Trades are final. Your available items update after each exchange.</div>
+        <div id="trade-modal-tip" class="inv-footer-tip">Haggle first: a deal struck lowers every price, a scoff raises them. Trades are final.</div>
       </div>
     </div>
 
@@ -2660,7 +2670,7 @@
                   <input id="world-trading-input" type="checkbox" checked />
                   <span class="world-option-copy">
                     <strong>Wanderer Trading</strong>
-                    <small>A wandering trader sets up near surface ruins and exchanges materials from typed trade tables. Requires Structures; off means no wanderers spawn (saved ones wait dormant). Changing this takes effect on the next world load.</small>
+                    <small>A wandering trader sets up near surface ruins and exchanges materials from typed trade tables, and you can haggle their prices a few times per restock cycle. Requires Structures; off means no wanderers spawn (saved ones wait dormant). Changing this takes effect on the next world load.</small>
                   </span>
                 </label>
               </div>

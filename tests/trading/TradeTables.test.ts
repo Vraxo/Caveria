@@ -3,13 +3,20 @@ import { Inventory } from '../../src/items/Inventory';
 import { ITEMS, ItemId } from '../../src/items/Item';
 import {
   advanceRestock,
+  applyHaggle,
+  createHaggleState,
   createStockState,
   executeTrade,
   fullStock,
+  haggleGiveCount,
+  HAGGLE_ATTEMPTS_PER_CYCLE,
+  HAGGLE_MAX_LEVELS,
   isTradeTableId,
   pickTradeTable,
   recordSale,
+  sanitizeHaggleState,
   sanitizeStockState,
+  startRestockCycle,
   TRADE_RESTOCK_SECONDS,
   TRADE_TABLES,
   TRADE_TABLE_IDS,
@@ -178,5 +185,101 @@ describe('trade stock and restock', () => {
     );
     expect(roundTrip.stocks).toEqual(state.stocks);
     expect(roundTrip.restockTimer).toBe(state.restockTimer);
+  });
+});
+
+describe('trade haggling', () => {
+  const table = TRADE_TABLES['wanderer-provisions'];
+
+  it('starts at full price and cuts ~20% of the payment per level (min 1)', () => {
+    const state = createHaggleState();
+    expect(state).toEqual({ discount: 0, attemptsLeft: HAGGLE_ATTEMPTS_PER_CYCLE });
+
+    const cobble = table.offers[0]; // 16 cobble
+    expect(haggleGiveCount(cobble, 0)).toBe(16);
+    expect(haggleGiveCount(cobble, 1)).toBe(13);
+    expect(haggleGiveCount(cobble, 2)).toBe(10);
+    expect(haggleGiveCount(cobble, 3)).toBe(7);
+
+    const coal = table.offers[2]; // 3 coal: small stacks still visibly drop
+    expect(haggleGiveCount(coal, 1)).toBe(2);
+    expect(haggleGiveCount(coal, 2)).toBe(1);
+    expect(haggleGiveCount(coal, 3)).toBe(1); // never below 1
+
+    // Out-of-range levels clamp instead of exploding the discount.
+    expect(haggleGiveCount(cobble, 99)).toBe(haggleGiveCount(cobble, HAGGLE_MAX_LEVELS));
+    expect(haggleGiveCount(cobble, -4)).toBe(16);
+    expect(haggleGiveCount(cobble, Number.NaN)).toBe(16);
+  });
+
+  it('raises the standing discount on success and drops it on a scoff', () => {
+    const haggle = createHaggleState();
+    const stock = createStockState(table);
+
+    expect(applyHaggle(haggle, stock, () => 0)).toBe('success'); // always under 0.6
+    expect(haggle).toEqual({ discount: 1, attemptsLeft: 2 });
+
+    expect(applyHaggle(haggle, stock, () => 0.99)).toBe('failure');
+    expect(haggle).toEqual({ discount: 0, attemptsLeft: 1 });
+
+    // Spending the last attempt starts the shared restock cycle.
+    expect(applyHaggle(haggle, stock, () => 0)).toBe('success');
+    expect(haggle).toEqual({ discount: 1, attemptsLeft: 0 });
+    expect(stock.restockTimer).toBe(TRADE_RESTOCK_SECONDS);
+
+    // Exhausted: no attempt consumed, no roll, discount untouched.
+    expect(applyHaggle(haggle, stock, () => 0)).toBe('exhausted');
+    expect(haggle).toEqual({ discount: 1, attemptsLeft: 0 });
+    expect(applyHaggle(haggle, stock)).toBe('exhausted');
+  });
+
+  it('caps at the max level and floors the discount at zero', () => {
+    const stock = createStockState(table);
+
+    const capped = { discount: HAGGLE_MAX_LEVELS, attemptsLeft: 2 };
+    expect(applyHaggle(capped, stock, () => 0)).toBe('success');
+    expect(capped.discount).toBe(HAGGLE_MAX_LEVELS);
+
+    const floored = { discount: 0, attemptsLeft: 2 };
+    expect(applyHaggle(floored, stock, () => 0.99)).toBe('failure');
+    expect(floored.discount).toBe(0);
+  });
+
+  it('refills haggle attempts when the restock cycle expires (discount persists)', () => {
+    const haggle = { discount: 2, attemptsLeft: 0 };
+    const stock = createStockState(table);
+    startRestockCycle(stock);
+    stock.stocks[1] = 0;
+
+    advanceRestock(stock, table, TRADE_RESTOCK_SECONDS, haggle);
+    expect(stock.stocks).toEqual(fullStock(table));
+    expect(haggle).toEqual({ discount: 2, attemptsLeft: HAGGLE_ATTEMPTS_PER_CYCLE });
+
+    // Without the haggle handle the cycle still refills stock only.
+    const lone = { discount: 1, attemptsLeft: 0 };
+    startRestockCycle(stock);
+    advanceRestock(stock, table, TRADE_RESTOCK_SECONDS);
+    expect(lone.attemptsLeft).toBe(0);
+    expect(lone.discount).toBe(1);
+  });
+
+  it('sanitizes saved haggle state and clamps malformed values', () => {
+    expect(createHaggleState()).toEqual(sanitizeHaggleState(undefined));
+    expect(sanitizeHaggleState('nope')).toEqual(createHaggleState());
+    expect(sanitizeHaggleState(null)).toEqual(createHaggleState());
+
+    expect(sanitizeHaggleState({ discount: 99, attemptsLeft: -3 }))
+      .toEqual({ discount: HAGGLE_MAX_LEVELS, attemptsLeft: 0 });
+    expect(sanitizeHaggleState({ discount: 1.9, attemptsLeft: 2.7 }))
+      .toEqual({ discount: 1, attemptsLeft: 2 });
+    // Missing fields take their own defaults rather than failing the object.
+    expect(sanitizeHaggleState({ discount: 2 })).toEqual({ discount: 2, attemptsLeft: HAGGLE_ATTEMPTS_PER_CYCLE });
+    expect(sanitizeHaggleState({ attemptsLeft: 1 })).toEqual({ discount: 0, attemptsLeft: 1 });
+
+    // Well-formed state round-trips exactly.
+    const state = createHaggleState();
+    const stock = createStockState(table);
+    applyHaggle(state, stock, () => 0);
+    expect(sanitizeHaggleState({ ...state })).toEqual(state);
   });
 });
