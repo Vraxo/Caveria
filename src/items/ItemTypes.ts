@@ -150,10 +150,30 @@ export interface ItemStack {
   durability?: number;
   /** Applied at an Enchanting Table; at most one per item. */
   enchant?: EnchantId;
+  /** Level of the applied enchantment (1..MAX_ENCHANT_LEVEL); absent reads as 1. */
+  enchantLevel?: number;
 }
 
 /** Applied enchantment ids; defined alongside the stack that carries them. */
 export type EnchantId = 'sharpened' | 'efficient' | 'reinforced';
+
+/** Enchantments scale from level 1 up to this cap. */
+export const MAX_ENCHANT_LEVEL = 3;
+
+/**
+ * Effective enchant level on a stack: 0 when none is applied, otherwise the
+ * stored level clamped to 1..MAX. Legacy saves predate `enchantLevel` and read
+ * as level 1.
+ */
+export function enchantLevelOf(stack: ItemStack): number {
+  if (stack.enchant === undefined) return 0;
+  const level = Math.floor(Number(stack.enchantLevel ?? 1));
+  if (!Number.isFinite(level)) return 1;
+  return Math.max(1, Math.min(MAX_ENCHANT_LEVEL, level));
+}
+
+/** Chance a reinforced tool skips a durability point, indexed by enchant level. */
+export const REINFORCED_PRESERVE_CHANCES: ReadonlyArray<number> = [0, 0.5, 0.65, 0.8];
 
 export type ItemCatalog = Partial<Record<ItemId, ItemDefinition>>;
 

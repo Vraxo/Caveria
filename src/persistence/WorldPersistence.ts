@@ -11,7 +11,7 @@ import {
 import { CHEST_SLOT_COUNT, type ChestStateSnapshot } from '../gameplay/ChestManager';
 import type { FurnaceStateSnapshot } from '../gameplay/FurnaceManager';
 import { ArmorSlot, ItemStack, ITEMS } from '../items/Item';
-import { sanitizeEnchant } from '../enchanting/EnchantingRules';
+import { sanitizeEnchant, sanitizeEnchantLevel } from '../enchanting/EnchantingRules';
 import { TOTAL_INVENTORY_SLOTS } from '../items/Inventory';
 import { BlockId } from '../content/BlockId';
 import { CHUNK_HEIGHT } from '../world/Chunk';
@@ -208,7 +208,11 @@ export class WorldPersistence {
             : Math.max(1, Math.min(def.maxDurability, Math.floor(finite(stack.durability, def.maxDurability))));
         const entry: ItemStack = { id: stack.id, count, durability };
         const enchant = sanitizeEnchant(stack.enchant, stack.id);
-        if (enchant) entry.enchant = enchant;
+        if (enchant) {
+          entry.enchant = enchant;
+          const level = sanitizeEnchantLevel(stack.enchantLevel);
+          if (level !== null) entry.enchantLevel = level;
+        }
         inventory[i] = entry;
       }
     }
@@ -243,7 +247,11 @@ export class WorldPersistence {
           : Math.max(1, Math.min(definition.maxDurability, Math.floor(finite(stack.durability, definition.maxDurability)))),
       };
       const enchant = sanitizeEnchant(stack.enchant, stack.id);
-      if (enchant) cleaned.enchant = enchant;
+      if (enchant) {
+        cleaned.enchant = enchant;
+        const level = sanitizeEnchantLevel(stack.enchantLevel);
+        if (level !== null) cleaned.enchantLevel = level;
+      }
       return cleaned;
     };
     const furnaces: FurnaceStateSnapshot[] = [];

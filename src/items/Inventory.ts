@@ -1,4 +1,5 @@
 import { ITEMS, ItemId, ItemStack, createStack } from './Item';
+import { enchantLevelOf, REINFORCED_PRESERVE_CHANCES } from './ItemTypes';
 
 export const HOTBAR_SIZE = 9;
 export const MAIN_INVENTORY_SIZE = 27;
@@ -139,8 +140,11 @@ export class Inventory {
   public damageTool(slotIndex: number): boolean {
     const cur = this.slots[slotIndex];
     if (!cur || cur.durability === undefined) return false;
-    // Reinforced tools have a 50% chance to preserve durability on use.
-    if (cur.enchant === 'reinforced' && Math.random() < 0.5) return false;
+    // Reinforced tools skip a durability point based on their enchant level.
+    if (
+      cur.enchant === 'reinforced'
+      && Math.random() < (REINFORCED_PRESERVE_CHANCES[enchantLevelOf(cur)] ?? 0)
+    ) return false;
     cur.durability -= 1;
     let broke = false;
     if (cur.durability <= 0) {

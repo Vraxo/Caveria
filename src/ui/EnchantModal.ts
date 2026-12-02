@@ -1,14 +1,20 @@
 import {
   applyEnchant,
   applyRepair,
+  applyScrub,
   applyUpgrade,
   canEnchant,
+  canScrub,
   canUpgrade,
   ENCHANTS,
   ENCHANT_IDS,
   enchantCost,
+  enchantLevelOf,
+  isEnchantableItem,
+  MAX_ENCHANT_LEVEL,
   nextTierItem,
   repairCost,
+  scrubCost,
   upgradeCost,
   type EnchantId,
   type MaterialCost,
@@ -17,6 +23,11 @@ import { Inventory, HOTBAR_SIZE, TOTAL_INVENTORY_SLOTS } from '../items/Inventor
 import { ITEMS, type ItemStack } from '../items/Item';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import { renderItemStackIntoSlot } from './Hotbar';
+
+/** Roman numeral for an enchant level (I..III). */
+function levelLabel(level: number): string {
+  return ['', 'I', 'II', 'III'][level] ?? String(level);
+}
 
 interface ActionRow {
   readonly key: string;
@@ -42,6 +53,8 @@ export class EnchantModal {
   private readonly backpackEl = document.getElementById('enchant-backpack-grid')!;
   private readonly hotbarEl = document.getElementById('enchant-hotbar-grid')!;
   private selectedSlot: number | null = null;
+  /** Level the next enchantment will be applied at. */
+  private targetLevel = 1;
 
   constructor(
     private readonly inventory: Inventory,
@@ -121,9 +134,12 @@ export class EnchantModal {
       : '';
     lines.textContent = `${def.name} · Tier ${def.toolTier}${durability}`;
     if (stack.enchant) {
+      const info = ENCHANTS[stack.enchant];
+      const level = enchantLevelOf(stack);
       const enchantLine = document.createElement('div');
       enchantLine.className = 'enchant-selected-enchant';
-      enchantLine.textContent = `${ENCHANTS[stack.enchant].name} — ${ENCHANTS[stack.enchant].detail}`;
+      enchantLine.textContent =
+        `${info.name} ${levelLabel(level)} — ${info.detailAt(level)}`;
       lines.appendChild(enchantLine);
     }
     this.selectedEl.appendChild(lines);
@@ -140,9 +156,38 @@ export class EnchantModal {
       return;
     }
 
+    if (stack.enchant === undefined && isEnchantableItem(stack.id)) {
+      this.actionListEl.appendChild(this.levelSelectorElement());
+    }
     for (const row of this.buildRows(stack)) {
       this.actionListEl.appendChild(this.rowElement(row));
     }
+  }
+
+  /** Segmented I/II/III picker for the level the next enchantment applies at. */
+  private levelSelectorElement(): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'enchant-level-row';
+    const label = document.createElement('span');
+    label.className = 'enchant-level-label';
+    label.textContent = 'Enchant level';
+    const buttons = document.createElement('div');
+    buttons.className = 'enchant-level-buttons';
+    for (let level = 1; level <= MAX_ENCHANT_LEVEL; level += 1) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'voxel-button enchant-level-btn';
+      if (level === this.targetLevel) button.classList.add('active');
+      button.textContent = levelLabel(level);
+      button.title = `Level ${levelLabel(level)}`;
+      button.addEventListener('click', () => {
+        this.targetLevel = level;
+        this.renderAll();
+      });
+      buttons.appendChild(button);
+    }
+    row.append(label, buttons);
+    return row;
   }
 
   private buildRows(stack: ItemStack): ActionRow[] {
@@ -181,6 +226,18 @@ export class EnchantModal {
     for (const enchant of ENCHANT_IDS) {
       rows.push(this.enchantRow(stack, enchant));
     }
+
+    if (canScrub(stack)) {
+      rows.push({
+        key: 'scrub',
+        label: 'Scrub',
+        detail: 'Removes the enchantment (keeps the tool)',
+        cost: scrubCost(stack),
+        eligible: true,
+        run: () => this.runAction(() => this.selectedSlot !== null
+          && applyScrub(this.inventory, this.selectedSlot)),
+      });
+    }
     return rows;
   }
 
@@ -188,19 +245,25 @@ export class EnchantModal {
     const info = ENCHANTS[enchant];
     const applied = stack.enchant === enchant;
     const eligible = canEnchant(stack) && !applied;
-    let detail = info.detail;
-    if (stack.enchant !== undefined && !applied) detail = `Already ${ENCHANTS[stack.enchant].name}`;
-    else if (applied) detail = 'Already applied';
-    else if (ITEMS[stack.id].toolTier <= 0) detail = 'Tools only';
+    const level = this.targetLevel;
+    let detail = info.detailAt(level);
+    if (stack.enchant !== undefined && !applied) {
+      const other = ENCHANTS[stack.enchant];
+      const otherLevel = enchantLevelOf(stack);
+      detail = `Already ${other.name} ${levelLabel(otherLevel)}`;
+    } else if (applied) {
+      const appliedLevel = enchantLevelOf(stack);
+      detail = `Applied — ${info.detailAt(appliedLevel)}`;
+    } else if (ITEMS[stack.id].toolTier <= 0) detail = 'Tools only';
     else if (!canEnchant(stack)) detail = 'Requires an intact tool';
     return {
       key: `enchant-${enchant}`,
-      label: info.name,
+      label: level === 1 ? info.name : `${info.name} ${levelLabel(level)}`,
       detail,
-      cost: enchantCost(stack.id),
+      cost: enchantCost(stack.id, level),
       eligible,
       run: () => this.runAction(() => this.selectedSlot !== null
-        && applyEnchant(this.inventory, this.selectedSlot, enchant)),
+        && applyEnchant(this.inventory, this.selectedSlot, enchant, this.targetLevel)),
     };
   }
 

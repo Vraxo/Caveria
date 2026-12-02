@@ -543,6 +543,28 @@
       .enchant-action-text strong { font-size: 14px; }
       .enchant-action-text span { font-size: 12px; opacity: 0.8; }
       .enchant-slot-selected { outline: 2px solid #d8b4fe; outline-offset: -2px; }
+      .enchant-level-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 24px 4px;
+        font-size: 13px;
+      }
+      .enchant-level-label { opacity: 0.85; }
+      .enchant-level-buttons { display: flex; gap: 6px; }
+      .enchant-level-btn {
+        min-width: 34px;
+        padding: 4px 8px;
+        font-size: 13px;
+        line-height: 1;
+      }
+      .enchant-level-btn.active {
+        background: #7c4dcc;
+        border-color: #4c2f7a;
+        color: #f3e8ff;
+        box-shadow: inset 0 0 0 2px #a78bfa;
+      }
 
       /* Wanderer Trade Modal */
       #trade-modal .inv-window { width: min(92vw, 560px); }
@@ -2277,7 +2299,7 @@
         <div id="enchant-backpack-grid"></div>
         <div class="inv-section-label">Hotbar</div>
         <div id="enchant-hotbar-grid"></div>
-        <div id="enchant-modal-tip" class="inv-footer-tip">Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool.</div>
+        <div id="enchant-modal-tip" class="inv-footer-tip">Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool. Pick a level (I–III) before enchanting; Scrub removes an enchantment for gold.</div>
       </div>
     </div>
 
@@ -2669,7 +2691,7 @@
                   <input id="world-enchanting-input" type="checkbox" checked />
                   <span class="world-option-copy">
                     <strong>Enchanting Table</strong>
-                    <small>Repair, upgrade, and enchant tools at an Enchanting Table. Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool. Off blocks the table screen; already-enchanted items keep their properties.</small>
+                    <small>Repair, upgrade, and enchant tools (levels I–III) at an Enchanting Table; Scrub removes an enchantment for gold. Repair costs scale with tool tier and missing durability; upgrades and enchanting require an intact tool. Off blocks the table screen; already-enchanted items keep their properties.</small>
                   </span>
                 </label>
               </div>
