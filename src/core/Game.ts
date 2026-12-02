@@ -72,6 +72,7 @@ import {
 } from '../rendering/WeatherEnvironment';
 import { ChestModal } from '../ui/ChestModal';
 import { TradeModal } from '../ui/TradeModal';
+import type { TradeSession } from '../trading/TradeTables';
 import { EnchantModal } from '../ui/EnchantModal';
 import { DebugHud } from '../ui/DebugHud';
 import { FurnaceModal } from '../ui/FurnaceModal';
@@ -718,7 +719,7 @@ export class Game {
               this.particles,
               this.audio,
               () => this.structurePlacer,
-              (tableId) => this.openTradeScreen(tableId)
+              (session) => this.openTradeScreen(session)
             ) as MobSpeciesBehavior<any, any>
           )
         : Promise.resolve(null);
@@ -1355,9 +1356,9 @@ export class Game {
     this.overlay.resumeGameplay();
   }
 
-  private openTradeScreen(tableId: string): void {
+  private openTradeScreen(session: TradeSession): void {
     this.interactions.clearTarget();
-    if (!this.tradeModal.open(tableId)) return;
+    if (!this.tradeModal.open(session)) return;
     this.audio.playInventoryOpen();
     this.overlay.openGameplayModal();
   }
