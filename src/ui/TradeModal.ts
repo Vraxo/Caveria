@@ -1,7 +1,12 @@
 import { Inventory } from '../items/Inventory';
 import { ItemId } from '../items/Item';
 import { TextureAtlas } from '../rendering/TextureAtlas';
-import { executeTrade, TradeTable, TRADE_TABLES } from '../trading/TradeTables';
+import {
+  executeTrade,
+  type TradeSession,
+  type TradeTable,
+  TRADE_TABLES,
+} from '../trading/TradeTables';
 import { renderItemStackIntoSlot } from './Hotbar';
 
 /**
@@ -15,7 +20,7 @@ export class TradeModal {
   private readonly modalEl = document.getElementById('trade-modal')!;
   private readonly listEl = document.getElementById('trade-offer-list')!;
   private readonly titleEl = document.getElementById('trade-modal-title')!;
-  private tableId: string | null = null;
+  private session: TradeSession | null = null;
 
   constructor(
     private readonly inventory: Inventory,
@@ -29,10 +34,10 @@ export class TradeModal {
     });
   }
 
-  public open(tableId: string): boolean {
-    const table = TRADE_TABLES[tableId];
+  public open(session: TradeSession): boolean {
+    const table = TRADE_TABLES[session.tableId];
     if (!table) return false;
-    this.tableId = tableId;
+    this.session = session;
     this.titleEl.textContent = `Wanderer · ${table.name}`;
     this.isOpen = true;
     this.modalEl.classList.remove('hidden');
@@ -45,7 +50,7 @@ export class TradeModal {
 
   public close(): void {
     if (!this.isOpen) return;
-    this.tableId = null;
+    this.session = null;
     this.isOpen = false;
     this.modalEl.classList.remove('opened');
     this.modalEl.classList.add('hidden');
@@ -73,11 +78,18 @@ export class TradeModal {
       have.textContent = `Have ${this.inventory.countItem(offer.give.id)}`;
       row.appendChild(have);
 
+      const stock = this.session?.stockAt(index) ?? 0;
+      const stockBadge = document.createElement('span');
+      stockBadge.className = stock > 0 ? 'trade-stock' : 'trade-stock sold-out';
+      stockBadge.textContent = stock > 0 ? `Stock ${stock}` : 'Sold out';
+      row.appendChild(stockBadge);
+
       const button = document.createElement('button');
       button.className = 'voxel-button trade-btn';
       button.type = 'button';
-      button.textContent = 'Trade';
-      button.disabled = !this.canExecute(offer.give.id, offer.give.count, offer.receive.id, offer.receive.count);
+      button.textContent = stock > 0 ? 'Trade' : 'Sold out';
+      button.disabled = stock <= 0
+        || !this.canExecute(offer.give.id, offer.give.count, offer.receive.id, offer.receive.count);
       button.addEventListener('click', () => this.execute(index));
       row.appendChild(button);
 
@@ -102,15 +114,18 @@ export class TradeModal {
   }
 
   private execute(index: number): void {
+    const session = this.session;
     const table = this.currentTable();
     const offer = table?.offers[index];
-    if (!table || !offer) return;
+    if (!session || !table || !offer) return;
+    if (session.stockAt(index) <= 0) return;
     if (!executeTrade(this.inventory, offer)) return;
+    session.recordSale(index);
     this.onTraded();
-    // Inventory change listener re-renders affordability and counts.
+    // Inventory change listener re-renders affordability, counts, and stock.
   }
 
   private currentTable(): TradeTable | null {
-    return this.tableId ? TRADE_TABLES[this.tableId] ?? null : null;
+    return this.session ? TRADE_TABLES[this.session.tableId] ?? null : null;
   }
 }

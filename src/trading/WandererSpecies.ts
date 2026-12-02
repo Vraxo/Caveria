@@ -23,7 +23,17 @@ import {
   SavedMobSnapshot,
 } from '../entities/MobTypes';
 import { findNearestRuinSite } from './SettlementSites';
-import { isTradeTableId, pickTradeTable, TRADE_TABLES } from './TradeTables';
+import {
+  advanceRestock,
+  createStockState,
+  isTradeTableId,
+  pickTradeTable,
+  recordSale,
+  sanitizeStockState,
+  TRADE_TABLES,
+  type TradeSession,
+  type TradeStockState,
+} from './TradeTables';
 import {
   createWandererVisual,
   disposeWandererVisual,
@@ -38,6 +48,8 @@ interface WandererState {
   activityTimer: number;
   facingAngle: number;
   tradeTable: string;
+  /** Per-NPC offer stock; refills TRADE_RESTOCK_SECONDS after a sellout. */
+  stock: TradeStockState;
 }
 
 type WandererEntity = MobEntity<WandererState, WandererVisual>;
@@ -97,7 +109,7 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
     private readonly particles: BreakParticles,
     private readonly audio: AudioManager,
     private readonly getStructurePlacer: () => StructurePlacer | null,
-    private readonly onOpenTrade: (tableId: string) => void
+    private readonly onOpenTrade: (session: TradeSession) => void
   ) {}
 
   // ---- Public species contract ------------------------------------------------
@@ -113,6 +125,11 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
 
   public update(wanderer: WandererEntity, dt: number, runtime: MobRuntime): void {
     wanderer.state.activityTimer -= dt;
+    advanceRestock(
+      wanderer.state.stock,
+      TRADE_TABLES[wanderer.state.tradeTable] ?? TRADE_TABLES['wanderer-provisions'],
+      dt
+    );
     const player = this.relationToPlayer(wanderer);
     if (player.distance > DEFINITION.despawnDistance) {
       runtime.remove(wanderer.id);
@@ -131,10 +148,16 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
     _runtime: MobRuntime,
     _sneaking?: boolean
   ): MobInteractionResult | null {
-    const table = TRADE_TABLES[wanderer.state.tradeTable]
+    const tableId = TRADE_TABLES[wanderer.state.tradeTable]
       ? wanderer.state.tradeTable
       : 'wanderer-provisions';
-    this.onOpenTrade(table);
+    const stock = wanderer.state.stock;
+    const table = TRADE_TABLES[tableId];
+    this.onOpenTrade({
+      tableId,
+      stockAt: (index) => stock.stocks[index] ?? 0,
+      recordSale: (index) => recordSale(stock, table, index),
+    });
     return { swing: true };
   }
 
@@ -180,6 +203,7 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
     visual.root.position.copy(position);
     this.scene.add(visual.root);
 
+    const tradeTable = pickTradeTable();
     runtime.spawn(this, {
       position,
       age: Math.random() * 8,
@@ -187,7 +211,8 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
         activity: 'idle',
         activityTimer: 1 + Math.random() * 2.5,
         facingAngle: Math.random() * Math.PI * 2,
-        tradeTable: pickTradeTable(),
+        tradeTable,
+        stock: createStockState(TRADE_TABLES[tradeTable]),
       },
       visual,
     });
@@ -308,6 +333,7 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
         activityTimer: Number(saved.activityTimer) || 0,
         facingAngle: Number(saved.facingAngle) || 0,
         tradeTable,
+        stock: sanitizeStockState(saved.stock, TRADE_TABLES[tradeTable]),
       },
       visual,
     });
