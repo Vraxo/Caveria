@@ -145,13 +145,15 @@ export class MobManager implements MobRuntime {
       throw new Error(`Duplicate mob entity id: ${id}`);
     }
     this.nextEntityId = Math.max(this.nextEntityId, id + 1);
+    const maxHealth = Math.max(1, data.maxHealth ?? behavior.maxHealth);
     const entity: MobEntity<TState, TVisual> = {
       id,
       species: behavior.species,
       position: data.position,
       velocity: data.velocity ?? new THREE.Vector3(),
       onGround: data.onGround ?? false,
-      health: Math.max(1, Math.min(behavior.maxHealth, data.health ?? behavior.maxHealth)),
+      health: Math.max(1, Math.min(maxHealth, data.health ?? maxHealth)),
+      maxHealth,
       age: Math.max(0, data.age ?? 0),
       hurtTimer: Math.max(0, data.hurtTimer ?? 0),
       state: data.state,

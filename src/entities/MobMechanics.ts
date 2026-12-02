@@ -104,6 +104,7 @@ interface RaycastableMob {
   id: number;
   position: THREE.Vector3;
   health: number;
+  maxHealth?: number;
 }
 
 interface MobRaycastOptions {
@@ -140,7 +141,7 @@ export function raycastMobs(
         name: options.name,
         distance,
         health: mob.health,
-        maxHealth: options.maxHealth,
+        maxHealth: mob.maxHealth ?? options.maxHealth,
       };
     }
   }
