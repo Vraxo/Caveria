@@ -179,7 +179,7 @@ export const MOB_DEFINITIONS: Readonly<Record<string, MobDefinition>> = {
     maxHealth: 40,
     radius: 0.8,
     height: 1.6,
-    maxPopulation: 1,
+    maxPopulation: 4,
     despawnDistance: 55,
     spawnDelay: { minimum: 6, variance: 6 },
     lootTable: 'vault-sentinel',

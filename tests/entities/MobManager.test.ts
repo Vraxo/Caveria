@@ -126,6 +126,37 @@ describe('MobManager', () => {
     expect(blocked).toBeNull();
   });
 
+  it('honors a per-entity health cap below the species maximum', () => {
+    const species = createSpecies('variant-hostile');
+    const manager = new MobManager([species.behavior]);
+
+    const weak = manager.spawn(species.behavior, {
+      position: new THREE.Vector3(0, 0, 0),
+      health: 3,
+      maxHealth: 3,
+      state: { updates: 0 },
+      visual: { disposed: false },
+    });
+    const normal = spawn(manager, species.behavior, 3);
+
+    // Species maxHealth is 5; the weak variant caps at its own 3.
+    expect(weak.maxHealth).toBe(3);
+    expect(weak.health).toBe(3);
+    expect(normal.maxHealth).toBe(5);
+    expect(normal.health).toBe(5);
+
+    // The crosshair raycast reports the entity's own cap for the ♥/♡ bar.
+    const weakHit = manager.raycast(
+      new THREE.Vector3(0, 0.3, -3),
+      new THREE.Vector3(0, 0, 1),
+      10,
+      10
+    );
+    expect(weakHit?.entityId).toBe(weak.id);
+    expect(weakHit?.maxHealth).toBe(3);
+    expect(weakHit?.health).toBe(3);
+  });
+
   it('keeps snapshots for unregistered pack species dormant and restores them when enabled', () => {
     const camel = createSpecies('camel');
     const core = createSpecies('core');

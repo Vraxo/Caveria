@@ -32,6 +32,8 @@ export interface MobEntity<TState = unknown, TVisual = unknown> {
   velocity: THREE.Vector3;
   onGround: boolean;
   health: number;
+  /** Per-entity health cap when it differs from the species default (e.g. boss variants). */
+  maxHealth?: number;
   age: number;
   hurtTimer: number;
   state: TState;
@@ -61,6 +63,8 @@ export interface MobSpawnData<TState, TVisual> {
   velocity?: THREE.Vector3;
   onGround?: boolean;
   health?: number;
+  /** Caps initial/restored health below the species max for weaker variants. */
+  maxHealth?: number;
   age?: number;
   hurtTimer?: number;
   state: TState;

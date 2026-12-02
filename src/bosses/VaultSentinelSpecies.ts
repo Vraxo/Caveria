@@ -15,6 +15,7 @@ import {
   createVaultSentinelVisual,
   disposeVaultSentinelVisual,
   updateVaultSentinelVisual,
+  type SentinelVariantId,
   VaultSentinelVisual,
 } from './VaultSentinelVisual';
 import {
@@ -38,6 +39,58 @@ interface SentinelState {
   decisionTimer: number;
   attackTimer: number;
   roarTimer: number;
+  /** Which archetype spawned; legacy saves without the field read as 'sentinel'. */
+  variant: SentinelVariantId;
+}
+
+/** Per-archetype combat profile: the tank sentinel vs the fast skirmisher. */
+export interface SentinelVariantSpec {
+  readonly maxHealth: number;
+  readonly attackDamage: number;
+  readonly attackCooldownSeconds: number;
+  readonly attackDistance: number;
+  readonly wanderSpeed: number;
+  readonly pursuitSpeed: number;
+  readonly closePursuitSpeed: number;
+}
+
+export const SENTINEL_VARIANTS: Readonly<Record<SentinelVariantId, SentinelVariantSpec>> = {
+  sentinel: {
+    maxHealth: 40,
+    attackDamage: 6,
+    attackCooldownSeconds: 1.4,
+    attackDistance: 1.6,
+    wanderSpeed: 0.55,
+    pursuitSpeed: 1.9,
+    closePursuitSpeed: 1.35,
+  },
+  skirmisher: {
+    maxHealth: 24,
+    attackDamage: 3,
+    attackCooldownSeconds: 0.8,
+    attackDistance: 1.4,
+    wanderSpeed: 0.8,
+    pursuitSpeed: 2.7,
+    closePursuitSpeed: 2.05,
+  },
+};
+
+export function sanitizeSentinelVariant(value: unknown): SentinelVariantId {
+  return value === 'skirmisher' ? 'skirmisher' : 'sentinel';
+}
+
+/** What a vault holds: the boss archetype plus 0–2 skirmisher guards. */
+export interface VaultGarrison {
+  readonly boss: SentinelVariantId;
+  readonly guards: number;
+}
+
+/** Seedless roll for a vault encounter: 65% tank boss; guards 0/1/2 at 45/35/20%. */
+export function rollGarrison(random: () => number = Math.random): VaultGarrison {
+  const boss = random() < 0.65 ? 'sentinel' : 'skirmisher';
+  const guardRoll = random();
+  const guards = guardRoll < 0.45 ? 0 : guardRoll < 0.8 ? 1 : 2;
+  return { boss, guards };
 }
 
 type SentinelEntity = MobEntity<SentinelState, VaultSentinelVisual>;
@@ -60,16 +113,12 @@ const SPAWN_INTERIOR_HALF_SPAN = 2;
 const MINIMUM_SPAWN_SPACING = 4;
 const PLAYER_SIGHT_DISTANCE = 10;
 const ROAR_DISTANCE = 8;
-const ATTACK_DISTANCE = 1.6;
 const ATTACK_MAXIMUM_HEIGHT_DIFFERENCE = 1.8;
-const ATTACK_COOLDOWN_SECONDS = 1.4;
-const ATTACK_DAMAGE = 6;
 const ATTACK_KNOCKBACK = 5.4;
 const ATTACK_UPWARD_KNOCKBACK = 3.6;
 const CLOSE_PURSUIT_DISTANCE = 2.4;
-const CLOSE_PURSUIT_SPEED = 1.35;
-const PURSUIT_SPEED = 1.9;
-const WANDER_SPEED = 0.55;
+const GUARD_MINIMUM_RADIUS = 1.2;
+const GUARD_SPAWN_ATTEMPTS = 8;
 const MOVEMENT_RESPONSE = 4.6;
 const LINE_OF_SIGHT_TOLERANCE = 0.35;
 const HURT_INVULNERABILITY_SECONDS = 0.35;
@@ -166,16 +215,38 @@ export class VaultSentinelSpecies
         && Math.abs(z - site.z) <= SPAWN_INTERIOR_HALF_SPAN,
     });
     if (!position) return;
-    this.spawnSentinel(position, runtime);
+
+    const garrison = rollGarrison();
+    this.spawnSentinel(position, runtime, garrison.boss);
+    for (let i = 0; i < garrison.guards; i++) {
+      const guardPosition = findGroundMobSpawn(this.world, position, {
+        attempts: GUARD_SPAWN_ATTEMPTS,
+        minimumRadius: GUARD_MINIMUM_RADIUS,
+        radiusVariance: SPAWN_RADIUS_VARIANCE,
+        scanAbove: SPAWN_SCAN_ABOVE,
+        scanBelow: 0,
+        acceptsColumn: (x, z) =>
+          Math.abs(x - site.x) <= SPAWN_INTERIOR_HALF_SPAN
+          && Math.abs(z - site.z) <= SPAWN_INTERIOR_HALF_SPAN,
+      });
+      if (guardPosition) this.spawnSentinel(guardPosition, runtime, 'skirmisher');
+    }
   }
 
-  private spawnSentinel(position: THREE.Vector3, runtime: MobRuntime): void {
-    const visual = createVaultSentinelVisual();
+  private spawnSentinel(
+    position: THREE.Vector3,
+    runtime: MobRuntime,
+    variant: SentinelVariantId
+  ): void {
+    const spec = SENTINEL_VARIANTS[variant];
+    const visual = createVaultSentinelVisual(variant);
     visual.root.position.copy(position);
     this.scene.add(visual.root);
 
     runtime.spawn(this, {
       position,
+      health: spec.maxHealth,
+      maxHealth: spec.maxHealth,
       age: Math.random() * 8,
       state: {
         activity: 'idle',
@@ -183,6 +254,7 @@ export class VaultSentinelSpecies
         decisionTimer: 1 + Math.random() * 2,
         attackTimer: 0,
         roarTimer: 0,
+        variant,
       },
       visual,
     });
@@ -224,12 +296,13 @@ export class VaultSentinelSpecies
     this.tryRoar(sentinel, player.horizontalDistance);
     this.tryAttackPlayer(sentinel, player, directionX, directionZ);
 
+    const spec = SENTINEL_VARIANTS[sentinel.state.variant];
     return {
       directionX,
       directionZ,
       speed: player.horizontalDistance < CLOSE_PURSUIT_DISTANCE
-        ? CLOSE_PURSUIT_SPEED
-        : PURSUIT_SPEED,
+        ? spec.closePursuitSpeed
+        : spec.pursuitSpeed,
     };
   }
 
@@ -242,7 +315,7 @@ export class VaultSentinelSpecies
     return {
       directionX: Math.sin(sentinel.state.facingAngle),
       directionZ: Math.cos(sentinel.state.facingAngle),
-      speed: WANDER_SPEED,
+      speed: SENTINEL_VARIANTS[sentinel.state.variant].wanderSpeed,
     };
   }
 
@@ -258,13 +331,14 @@ export class VaultSentinelSpecies
     directionX: number,
     directionZ: number
   ): void {
-    const inMeleeRange = player.horizontalDistance < ATTACK_DISTANCE
+    const spec = SENTINEL_VARIANTS[sentinel.state.variant];
+    const inMeleeRange = player.horizontalDistance < spec.attackDistance
       && player.verticalDistance < ATTACK_MAXIMUM_HEIGHT_DIFFERENCE;
     if (!inMeleeRange || sentinel.state.attackTimer > 0) return;
 
-    sentinel.state.attackTimer = ATTACK_COOLDOWN_SECONDS;
+    sentinel.state.attackTimer = spec.attackCooldownSeconds;
     const knockback = this.vitals.knockbackMultiplier;
-    if (!this.vitals.damage(ATTACK_DAMAGE, 'mob')) return;
+    if (!this.vitals.damage(spec.attackDamage, 'mob')) return;
 
     this.player.velocity.x += directionX * ATTACK_KNOCKBACK * knockback;
     this.player.velocity.y = Math.max(
@@ -325,7 +399,9 @@ export class VaultSentinelSpecies
       ? snapshot.state as Record<string, unknown>
       : {};
     const position = new THREE.Vector3(...snapshot.position);
-    const visual = createVaultSentinelVisual();
+    const variant = sanitizeSentinelVariant(saved.variant);
+    const spec = SENTINEL_VARIANTS[variant];
+    const visual = createVaultSentinelVisual(variant);
     visual.root.position.copy(position);
     this.scene.add(visual.root);
 
@@ -333,7 +409,8 @@ export class VaultSentinelSpecies
       id: snapshot.id,
       position,
       velocity: new THREE.Vector3(...snapshot.velocity),
-      health: snapshot.health,
+      health: Math.min(snapshot.health, spec.maxHealth),
+      maxHealth: spec.maxHealth,
       age: snapshot.age,
       hurtTimer: snapshot.hurtTimer,
       state: {
@@ -344,6 +421,7 @@ export class VaultSentinelSpecies
         decisionTimer: Number(saved.decisionTimer) || 0,
         attackTimer: Number(saved.attackTimer) || 0,
         roarTimer: Number(saved.roarTimer) || 0,
+        variant,
       },
       visual,
     });

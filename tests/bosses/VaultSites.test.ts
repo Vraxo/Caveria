@@ -4,6 +4,11 @@ import { MOB_DEFINITIONS, VAULT_SENTINEL_ID } from '../../src/content/mobs/MobDe
 import { ITEMS, ItemId } from '../../src/items/Item';
 import { StructurePlacer } from '../../src/Structures/StructurePlacer';
 import { findNearestVaultSite } from '../../src/bosses/VaultSites';
+import {
+  rollGarrison,
+  sanitizeSentinelVariant,
+  SENTINEL_VARIANTS,
+} from '../../src/bosses/VaultSentinelSpecies';
 
 /** Flat dry ground so vault rolls depend only on the seed. */
 const FLAT_GROUND = 60;
@@ -73,7 +78,8 @@ describe('vault sentinel content', () => {
       expect.arrayContaining(['hostile', 'underground', 'blocks-sleep'])
     );
     expect(definition.maxHealth).toBeGreaterThanOrEqual(30);
-    expect(definition.maxPopulation).toBe(1);
+    // A garrison (boss + up to 2 guards) shares the population budget.
+    expect(definition.maxPopulation).toBe(4);
     expect(definition.lootTable).toBe('vault-sentinel');
     expect(MOB_LOOT_TABLES['vault-sentinel']).toBeDefined();
   });
@@ -103,5 +109,62 @@ describe('vault sentinel content', () => {
     const guaranteed = rollMobLoot('vault-sentinel', () => 0);
     expect(guaranteed.length).toBeGreaterThanOrEqual(1);
     expect(guaranteed[0].id).toBe(ItemId.GoldIngot);
+  });
+});
+
+describe('vault garrison variants', () => {
+  it('keeps the sentinel profile identical to the shipped boss and differentiates the skirmisher', () => {
+    expect(SENTINEL_VARIANTS.sentinel).toEqual({
+      maxHealth: 40,
+      attackDamage: 6,
+      attackCooldownSeconds: 1.4,
+      attackDistance: 1.6,
+      wanderSpeed: 0.55,
+      pursuitSpeed: 1.9,
+      closePursuitSpeed: 1.35,
+    });
+    expect(SENTINEL_VARIANTS.sentinel.maxHealth)
+      .toBe(MOB_DEFINITIONS[VAULT_SENTINEL_ID].maxHealth);
+
+    const skirmisher = SENTINEL_VARIANTS.skirmisher;
+    expect(skirmisher.maxHealth).toBeLessThan(SENTINEL_VARIANTS.sentinel.maxHealth);
+    expect(skirmisher.attackDamage).toBeLessThan(SENTINEL_VARIANTS.sentinel.attackDamage);
+    expect(skirmisher.attackCooldownSeconds)
+      .toBeLessThan(SENTINEL_VARIANTS.sentinel.attackCooldownSeconds);
+    expect(skirmisher.pursuitSpeed).toBeGreaterThan(SENTINEL_VARIANTS.sentinel.pursuitSpeed);
+    expect(skirmisher.wanderSpeed).toBeGreaterThan(SENTINEL_VARIANTS.sentinel.wanderSpeed);
+  });
+
+  it('rolls boss and guard composition across the full range', () => {
+    // random() -> 0 rolls a sentinel boss; guard roll 0 -> no guards.
+    expect(rollGarrison(() => 0)).toEqual({ boss: 'sentinel', guards: 0 });
+    // random() -> 0.99 rolls a skirmisher boss and two guards.
+    expect(rollGarrison(() => 0.99)).toEqual({ boss: 'skirmisher', guards: 2 });
+    // Guard roll 0.5 -> exactly one guard.
+    expect(rollGarrison((() => {
+      let call = 0;
+      return () => (call++ === 0 ? 0.5 : 0.5);
+    })())).toEqual({ boss: 'sentinel', guards: 1 });
+    // Guard roll 0.9 -> two guards.
+    expect(rollGarrison((() => {
+      let call = 0;
+      return () => (call++ === 0 ? 0.1 : 0.9);
+    })())).toEqual({ boss: 'sentinel', guards: 2 });
+
+    // Sweep: outputs stay in range across many rolls.
+    for (let i = 0; i < 50; i++) {
+      const garrison = rollGarrison();
+      expect(['sentinel', 'skirmisher']).toContain(garrison.boss);
+      expect(garrison.guards).toBeGreaterThanOrEqual(0);
+      expect(garrison.guards).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('sanitizes saved variants back to a known archetype', () => {
+    expect(sanitizeSentinelVariant('skirmisher')).toBe('skirmisher');
+    expect(sanitizeSentinelVariant('sentinel')).toBe('sentinel');
+    expect(sanitizeSentinelVariant('boss')).toBe('sentinel');
+    expect(sanitizeSentinelVariant(undefined)).toBe('sentinel');
+    expect(sanitizeSentinelVariant(7)).toBe('sentinel');
   });
 });
