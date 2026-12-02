@@ -25,12 +25,17 @@ import {
 import { findNearestRuinSite } from './SettlementSites';
 import {
   advanceRestock,
+  applyHaggle,
+  createHaggleState,
   createStockState,
+  haggleGiveCount,
   isTradeTableId,
   pickTradeTable,
   recordSale,
+  sanitizeHaggleState,
   sanitizeStockState,
   TRADE_TABLES,
+  type HaggleState,
   type TradeSession,
   type TradeStockState,
 } from './TradeTables';
@@ -50,6 +55,8 @@ interface WandererState {
   tradeTable: string;
   /** Per-NPC offer stock; refills TRADE_RESTOCK_SECONDS after a sellout. */
   stock: TradeStockState;
+  /** Per-NPC standing discount + haggle attempts; attempts refill with stock. */
+  haggle: HaggleState;
 }
 
 type WandererEntity = MobEntity<WandererState, WandererVisual>;
@@ -128,7 +135,8 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
     advanceRestock(
       wanderer.state.stock,
       TRADE_TABLES[wanderer.state.tradeTable] ?? TRADE_TABLES['wanderer-provisions'],
-      dt
+      dt,
+      wanderer.state.haggle
     );
     const player = this.relationToPlayer(wanderer);
     if (player.distance > DEFINITION.despawnDistance) {
@@ -152,11 +160,19 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
       ? wanderer.state.tradeTable
       : 'wanderer-provisions';
     const stock = wanderer.state.stock;
+    const haggle = wanderer.state.haggle;
     const table = TRADE_TABLES[tableId];
     this.onOpenTrade({
       tableId,
       stockAt: (index) => stock.stocks[index] ?? 0,
       recordSale: (index) => recordSale(stock, table, index),
+      giveCountAt: (index) => {
+        const offer = table.offers[index];
+        return offer ? haggleGiveCount(offer, haggle.discount) : 0;
+      },
+      haggleAttempts: () => haggle.attemptsLeft,
+      discountLevel: () => haggle.discount,
+      haggle: () => applyHaggle(haggle, stock),
     });
     return { swing: true };
   }
@@ -213,6 +229,7 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
         facingAngle: Math.random() * Math.PI * 2,
         tradeTable,
         stock: createStockState(TRADE_TABLES[tradeTable]),
+        haggle: createHaggleState(),
       },
       visual,
     });
@@ -334,6 +351,7 @@ export class WandererSpecies implements MobSpeciesBehavior<WandererState, Wander
         facingAngle: Number(saved.facingAngle) || 0,
         tradeTable,
         stock: sanitizeStockState(saved.stock, TRADE_TABLES[tradeTable]),
+        haggle: sanitizeHaggleState(saved.haggle),
       },
       visual,
     });

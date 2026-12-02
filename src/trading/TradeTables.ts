@@ -25,7 +25,29 @@ export interface TradeSession {
   stockAt(index: number): number;
   /** Applies one successful sale (decrement + restock scheduling). */
   recordSale(index: number): void;
+  /** Effective payment for an offer (catalog count minus standing discount). */
+  giveCountAt(index: number): number;
+  /** Haggles left this restock cycle. */
+  haggleAttempts(): number;
+  /** Current standing discount level (0..HAGGLE_MAX_LEVELS). */
+  discountLevel(): number;
+  /** Attempts one negotiation: success raises the discount, failure drops it. */
+  haggle(): HaggleResult;
 }
+
+/** Per-NPC haggle: standing discount level plus attempts left this cycle. */
+export interface HaggleState {
+  discount: number;
+  attemptsLeft: number;
+}
+
+export type HaggleResult = 'success' | 'failure' | 'exhausted';
+
+/** Negotiation caps: three attempts per restock cycle, three discount levels. */
+export const HAGGLE_MAX_LEVELS = 3;
+export const HAGGLE_ATTEMPTS_PER_CYCLE = 3;
+/** Chance a haggle attempt lands; a miss drops the standing discount one level. */
+export const HAGGLE_SUCCESS_CHANCE = 0.6;
 
 /** Seconds from an offer selling out until every offer refills. */
 export const TRADE_RESTOCK_SECONDS = 240;
@@ -91,6 +113,11 @@ export function createStockState(table: TradeTable): TradeStockState {
   return { stocks: fullStock(table), restockTimer: 0 };
 }
 
+/** Starts the shared restock cycle unless one is already running. */
+export function startRestockCycle(state: TradeStockState): void {
+  if (state.restockTimer <= 0) state.restockTimer = TRADE_RESTOCK_SECONDS;
+}
+
 /**
  * Applies one sale: decrements the offer and starts a restock cycle the first
  * time an offer sells out. No-op on bad indexes or already-empty stock.
@@ -100,19 +127,80 @@ export function recordSale(state: TradeStockState, table: TradeTable, offerIndex
   if (!offer) return;
   if ((state.stocks[offerIndex] ?? 0) <= 0) return;
   state.stocks[offerIndex] -= 1;
-  if (state.stocks[offerIndex] === 0 && state.restockTimer <= 0) {
-    state.restockTimer = TRADE_RESTOCK_SECONDS;
-  }
+  if (state.stocks[offerIndex] === 0) startRestockCycle(state);
 }
 
-/** Ticks the restock timer; on expiry every offer refills to catalog stock. */
-export function advanceRestock(state: TradeStockState, table: TradeTable, dt: number): void {
+/**
+ * Ticks the restock timer; on expiry every offer refills to catalog stock and
+ * (when given) haggle attempts refill for the new cycle — the standing
+ * discount persists across cycles.
+ */
+export function advanceRestock(
+  state: TradeStockState,
+  table: TradeTable,
+  dt: number,
+  haggle?: HaggleState
+): void {
   if (state.restockTimer <= 0) return;
   state.restockTimer -= dt;
   if (state.restockTimer <= 0) {
     state.restockTimer = 0;
     state.stocks = fullStock(table);
+    if (haggle) haggle.attemptsLeft = HAGGLE_ATTEMPTS_PER_CYCLE;
   }
+}
+
+/** Fresh negotiation state: full price, full attempts. */
+export function createHaggleState(): HaggleState {
+  return { discount: 0, attemptsLeft: HAGGLE_ATTEMPTS_PER_CYCLE };
+}
+
+/**
+ * Effective payment for an offer at a discount level: each level removes
+ * ~20% of the catalog count (at least 1 item), never below 1.
+ */
+export function haggleGiveCount(offer: TradeOffer, discountLevel: number): number {
+  const level = Number.isFinite(discountLevel)
+    ? Math.max(0, Math.min(HAGGLE_MAX_LEVELS, Math.floor(discountLevel)))
+    : 0;
+  const step = Math.max(1, Math.round(offer.give.count * 0.2));
+  return Math.max(1, offer.give.count - level * step);
+}
+
+/**
+ * One haggle attempt: consumes an attempt, then rolls — success raises the
+ * standing discount one level (capped), failure drops one level (floored at
+ * 0). Spending the last attempt starts the shared restock cycle so attempts
+ * refill alongside stock. No-op when exhausted.
+ */
+export function applyHaggle(
+  haggle: HaggleState,
+  stock: TradeStockState,
+  random: () => number = Math.random
+): HaggleResult {
+  if (haggle.attemptsLeft <= 0) return 'exhausted';
+  haggle.attemptsLeft -= 1;
+  const success = random() < HAGGLE_SUCCESS_CHANCE;
+  if (success) {
+    haggle.discount = Math.min(HAGGLE_MAX_LEVELS, haggle.discount + 1);
+  } else {
+    haggle.discount = Math.max(0, haggle.discount - 1);
+  }
+  if (haggle.attemptsLeft === 0) startRestockCycle(stock);
+  return success ? 'success' : 'failure';
+}
+
+/** Save-data gate: well-formed values clamp into range; anything else resets. */
+export function sanitizeHaggleState(value: unknown): HaggleState {
+  if (!value || typeof value !== 'object') return createHaggleState();
+  const raw = value as { discount?: unknown; attemptsLeft?: unknown };
+  const discount = typeof raw.discount === 'number' && Number.isFinite(raw.discount)
+    ? Math.max(0, Math.min(HAGGLE_MAX_LEVELS, Math.floor(raw.discount)))
+    : 0;
+  const attemptsLeft = typeof raw.attemptsLeft === 'number' && Number.isFinite(raw.attemptsLeft)
+    ? Math.max(0, Math.min(HAGGLE_ATTEMPTS_PER_CYCLE, Math.floor(raw.attemptsLeft)))
+    : HAGGLE_ATTEMPTS_PER_CYCLE;
+  return { discount, attemptsLeft };
 }
 
 /** Save-data gate: well-formed stock arrays clamp into range; anything else refills. */

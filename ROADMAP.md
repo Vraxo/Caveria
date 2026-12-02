@@ -76,7 +76,9 @@ All three landed as per-world mechanics (profiles v19–v21, on by default): the
 inputs (per-stack enchantments sanitized on load), and the `bosses` Vault Sentinel — a
 rare hostile that waits inside buried vaults and pays out its own loot tier. All three
 documented in `src/features/README.md`; the two NPC-style systems depend on P1
-structures for placement. Possible follow-ups: price haggling for trades.
+structures for placement. A final pass added wanderer **haggling** (limited
+negotiation attempts per restock cycle with a standing per-NPC discount), which
+closes out the P5 follow-ups.
 
 ## Explicit non-goals (for now)
 
