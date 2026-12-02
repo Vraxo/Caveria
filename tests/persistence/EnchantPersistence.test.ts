@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAVE_VERSION, WorldPersistence } from '../../src/persistence/WorldPersistence';
-import { ItemId } from '../../src/items/Item';
+import { enchantLevelOf, ItemId } from '../../src/items/Item';
 
 class MemoryStorage implements Storage {
   private readonly values = new Map<string, string>();
@@ -53,6 +53,46 @@ describe('enchantment persistence sanitization', () => {
     const save = new WorldPersistence('enchant-test').load();
     for (const stack of save?.inventory ?? []) {
       expect(stack?.enchant).toBeUndefined();
+    }
+  });
+
+  it('defaults legacy stacks to level 1 and round-trips explicit levels', () => {
+    seedInventory([
+      // Legacy save: enchant without enchantLevel.
+      { id: ItemId.StonePickaxe, count: 1, durability: 80, enchant: 'sharpened' },
+      { id: ItemId.StoneSword, count: 1, durability: 100, enchant: 'efficient', enchantLevel: 3 },
+      // Invalid levels are clamped into range.
+      { id: ItemId.WoodenAxe, count: 1, durability: 60, enchant: 'reinforced', enchantLevel: 99 },
+      { id: ItemId.WoodenAxe, count: 1, durability: 60, enchant: 'reinforced', enchantLevel: 'x' },
+    ]);
+
+    const save = new WorldPersistence('enchant-test').load();
+    const [legacy, boosted, clamped, invalid] = save?.inventory ?? [];
+
+    expect(legacy).toEqual({
+      id: ItemId.StonePickaxe, count: 1, durability: 80, enchant: 'sharpened',
+    });
+    expect(enchantLevelOf(legacy!)).toBe(1);
+
+    expect(boosted?.enchantLevel).toBe(3);
+    expect(enchantLevelOf(boosted!)).toBe(3);
+
+    expect(clamped?.enchantLevel).toBe(3);
+    // Non-numeric levels are omitted; readers fall back to level 1.
+    expect(invalid?.enchantLevel).toBeUndefined();
+    expect(enchantLevelOf(invalid!)).toBe(1);
+  });
+
+  it('drops a level when its enchantment is dropped', () => {
+    seedInventory([
+      { id: ItemId.StonePickaxe, count: 1, durability: 80, enchant: 'mending', enchantLevel: 2 },
+      { id: ItemId.OakPlanks, count: 4, enchantLevel: 2 },
+    ]);
+
+    const save = new WorldPersistence('enchant-test').load();
+    for (const stack of save?.inventory ?? []) {
+      expect(stack?.enchant).toBeUndefined();
+      expect(stack?.enchantLevel).toBeUndefined();
     }
   });
 

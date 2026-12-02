@@ -2,19 +2,27 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   applyEnchant,
   applyRepair,
+  applyScrub,
   applyUpgrade,
   canEnchant,
   canRepair,
+  canScrub,
   canUpgrade,
   ENCHANT_IDS,
+  ENCHANTS,
   enchantCost,
+  enchantLevelOf,
   isEnchantId,
   isEnchantableItem,
+  MAX_ENCHANT_LEVEL,
   nextTierItem,
   repairCost,
   sanitizeEnchant,
+  sanitizeEnchantLevel,
+  scrubCost,
   upgradeCost,
 } from '../../src/enchanting/EnchantingRules';
+import { REINFORCED_PRESERVE_CHANCES } from '../../src/items/ItemTypes';
 import { Inventory } from '../../src/items/Inventory';
 import { getAttackDamage, getMiningStats, ItemId } from '../../src/items/Item';
 import { BlockId } from '../../src/content/BlockId';
@@ -76,6 +84,12 @@ describe('enchanting rules', () => {
     expect(enchantCost(ItemId.CrystalPickaxe)!.count)
       .toBeGreaterThan(enchantCost(ItemId.WoodenPickaxe)!.count);
     expect(enchantCost(ItemId.OakPlanks)).toBeNull();
+
+    // Level scales the amethyst cost and clamps into I..III.
+    expect(enchantCost(ItemId.WoodenPickaxe, 3)!.count).toBe(6);
+    expect(enchantCost(ItemId.StonePickaxe, 2)!.count).toBe(6);
+    expect(enchantCost(ItemId.WoodenPickaxe, 0)!.count).toBe(2);
+    expect(enchantCost(ItemId.WoodenPickaxe, 99)!.count).toBe(6);
 
     expect(upgradeCost(ItemId.WoodenPickaxe)).toEqual({ id: ItemId.Cobblestone, count: 6 });
     expect(upgradeCost(ItemId.StonePickaxe)).toEqual({ id: ItemId.CrystalShard, count: 4 });
@@ -164,6 +178,114 @@ describe('enchanting rules', () => {
     const dirtBase = getMiningStats(BlockId.Dirt, pick).durationSeconds;
     const dirtBoosted = getMiningStats(BlockId.Dirt, fast).durationSeconds;
     expect(dirtBoosted).toBe(dirtBase);
+  });
+
+  it('scales effects with the enchant level', () => {
+    const plain = { id: ItemId.StoneSword, count: 1, durability: 125 };
+    expect(getAttackDamage({ ...plain, enchant: 'sharpened', enchantLevel: 2 })).toBe(10);
+    expect(getAttackDamage({ ...plain, enchant: 'sharpened', enchantLevel: 3 })).toBe(12);
+
+    const pick = { id: ItemId.WoodenPickaxe, count: 1, durability: 60 };
+    const base = getMiningStats(BlockId.Stone, pick).durationSeconds;
+    const l3 = getMiningStats(BlockId.Stone, { ...pick, enchant: 'efficient', enchantLevel: 3 })
+      .durationSeconds;
+    expect(base / l3).toBeCloseTo(4, 5);
+
+    // Reinforced chance rises with level: 65% at II preserves a 0.6 roll…
+    const inventory = new Inventory();
+    inventory.setSlot(0, {
+      id: ItemId.StonePickaxe, count: 1, durability: 50, enchant: 'reinforced', enchantLevel: 2,
+    });
+    const random = vi.spyOn(Math, 'random');
+    try {
+      random.mockReturnValue(0.6);
+      expect(inventory.damageTool(0)).toBe(false);
+      expect(inventory.getSlot(0)!.durability).toBe(50);
+      // …while level I (50%) would consume the same roll.
+      inventory.setSlot(0, {
+        id: ItemId.StonePickaxe, count: 1, durability: 50, enchant: 'reinforced', enchantLevel: 1,
+      });
+      random.mockReturnValue(0.6);
+      expect(inventory.damageTool(0)).toBe(false);
+      expect(inventory.getSlot(0)!.durability).toBe(49);
+    } finally {
+      random.mockRestore();
+    }
+    expect(REINFORCED_PRESERVE_CHANCES).toEqual([0, 0.5, 0.65, 0.8]);
+    expect(MAX_ENCHANT_LEVEL).toBe(3);
+    expect(ENCHANTS.reinforced.detailAt(2)).toContain('65%');
+    expect(ENCHANTS.sharpened.detailAt(3)).toBe('+6 attack damage');
+    expect(ENCHANTS.efficient.detailAt(2)).toContain('3×');
+  });
+
+  it('reads enchant levels with legacy defaults and clamping', () => {
+    expect(enchantLevelOf({ id: ItemId.StonePickaxe, count: 1 })).toBe(0);
+    expect(enchantLevelOf({ id: ItemId.StonePickaxe, count: 1, enchant: 'sharpened' })).toBe(1);
+    expect(enchantLevelOf({
+      id: ItemId.StonePickaxe, count: 1, enchant: 'sharpened', enchantLevel: 99,
+    })).toBe(3);
+    expect(enchantLevelOf({
+      id: ItemId.StonePickaxe, count: 1, enchant: 'sharpened', enchantLevel: Number.NaN,
+    })).toBe(1);
+
+    expect(sanitizeEnchantLevel(undefined)).toBeNull();
+    expect(sanitizeEnchantLevel('2')).toBeNull();
+    expect(sanitizeEnchantLevel(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(sanitizeEnchantLevel(0)).toBe(1);
+    expect(sanitizeEnchantLevel(2.7)).toBe(2);
+    expect(sanitizeEnchantLevel(99)).toBe(3);
+  });
+
+  it('applies enchantments at the chosen level', () => {
+    const inventory = inventoryWith(ItemId.WoodenPickaxe, 60, [[ItemId.AmethystShard, 6]]);
+    expect(applyEnchant(inventory, 0, 'sharpened', 3)).toBe(true);
+    expect(inventory.getSlot(0)!.enchant).toBe('sharpened');
+    expect(inventory.getSlot(0)!.enchantLevel).toBe(3);
+    expect(inventory.countItem(ItemId.AmethystShard)).toBe(0);
+
+    // Out-of-range levels clamp instead of failing the payment check.
+    const clamped = inventoryWith(ItemId.WoodenPickaxe, 60, [[ItemId.AmethystShard, 6]]);
+    expect(applyEnchant(clamped, 0, 'efficient', 99)).toBe(true);
+    expect(clamped.getSlot(0)!.enchantLevel).toBe(3);
+
+    // Too poor for level III: nothing moves.
+    const poor = inventoryWith(ItemId.WoodenPickaxe, 60, [[ItemId.AmethystShard, 3]]);
+    expect(applyEnchant(poor, 0, 'sharpened', 3)).toBe(false);
+    expect(poor.getSlot(0)!.enchant).toBeUndefined();
+    expect(poor.countItem(ItemId.AmethystShard)).toBe(3);
+  });
+
+  it('scrubs enchantments for gold, atomically', () => {
+    const enchanted = {
+      ...freshTool(ItemId.WoodenPickaxe, 40),
+      enchant: 'efficient' as const,
+      enchantLevel: 2,
+    };
+    const inventory = new Inventory();
+    inventory.setSlot(0, enchanted);
+    inventory.setSlot(1, { id: ItemId.GoldIngot, count: 1 });
+
+    expect(canScrub(inventory.getSlot(0))).toBe(true);
+    expect(scrubCost(inventory.getSlot(0))).toEqual({ id: ItemId.GoldIngot, count: 1 });
+    expect(applyScrub(inventory, 0)).toBe(true);
+    expect(inventory.getSlot(0)!.enchant).toBeUndefined();
+    expect(inventory.getSlot(0)!.enchantLevel).toBeUndefined();
+    expect(inventory.getSlot(0)!.durability).toBe(40);
+    expect(inventory.countItem(ItemId.GoldIngot)).toBe(0);
+
+    // No gold: scrub fails and the enchant stays.
+    const broke = new Inventory();
+    broke.setSlot(0, enchanted);
+    expect(applyScrub(broke, 0)).toBe(false);
+    expect(broke.getSlot(0)!.enchant).toBe('efficient');
+
+    // Unenchanted tools have nothing to scrub.
+    const plain = new Inventory();
+    plain.setSlot(0, freshTool(ItemId.WoodenPickaxe, 60));
+    plain.setSlot(1, { id: ItemId.GoldIngot, count: 3 });
+    expect(canScrub(plain.getSlot(0))).toBe(false);
+    expect(applyScrub(plain, 0)).toBe(false);
+    expect(plain.countItem(ItemId.GoldIngot)).toBe(3);
   });
 
   it('reinforced tools preserve durability half the time', () => {
