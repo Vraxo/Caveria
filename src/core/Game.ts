@@ -43,9 +43,12 @@ import { AtmosphereController } from '../rendering/AtmosphereController';
 import { BreakParticles } from '../rendering/BreakParticles';
 import { CampfireEffects } from '../rendering/CampfireEffects';
 import { DayNightCycle } from '../rendering/DayNightCycle';
+import { CloudLayer } from '../rendering/CloudLayer';
+import { ThirdPersonView } from '../rendering/ThirdPersonView';
 import { DroppedItemManager } from '../rendering/DroppedItems';
 import { HeldItemView } from '../rendering/HeldItemView';
 import { TileIndex } from '../content/TileIndex';
+import { MobTexturePack, loadMobTextureOverrides } from '../rendering/textures/MobTexturePacks';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import {
   BUILTIN_TEXTURE_PACKS,
@@ -103,6 +106,8 @@ export class Game {
   public readonly atlas: TextureAtlas;
   private readonly world: World;
   private readonly dayNight: DayNightCycle;
+  private readonly clouds: CloudLayer;
+  private thirdPersonView: ThirdPersonView | null = null;
   private readonly player: Player;
   private camelRiding: CamelRidingController | null = null;
   private readonly vitals: PlayerVitals;
@@ -114,6 +119,7 @@ export class Game {
   private readonly campfireEffects: CampfireEffects;
   private readonly drops: DroppedItemManager;
   private readonly mobs: MobManager;
+  private readonly mobTextures = new MobTexturePack();
   private readonly arrows: ArrowProjectileManager;
   private fishing: FishingManager | null = null;
   private beds: BedManager | null = null;
@@ -167,6 +173,7 @@ export class Game {
   private optionalFeaturesInitialized = false;
   private readonly texturePacks: readonly TexturePackDescriptor[];
   private activeTexturePackId: string;
+  private texturePackRevision = 0;
 
   private lastTime = performance.now();
   private creativeMode = false;
@@ -263,6 +270,7 @@ export class Game {
       this.scene,
       isMechanicEnabled(this.featureProfile, 'day-night')
     );
+    this.clouds = new CloudLayer(this.scene);
     this.savedMobSnapshots = savedGame?.mobs ?? [];
     this.savedAdvancements = [...(savedGame?.advancements ?? [])];
     this.savedWaypoint = savedGame?.waypoint ? [...savedGame.waypoint] : null;
@@ -383,6 +391,7 @@ export class Game {
       isMechanicEnabled(this.featureProfile, 'status-effects')
     );
     this.mobs = new MobManager([], combatEnabled);
+    this.mobs.setVisualStyler((species, visual) => this.mobTextures.apply(species, visual));
     this.mobs.onMobKilled = () => this.advancementTracker?.onMobDefeated();
     this.arrows = new ArrowProjectileManager(
       this.scene,
@@ -548,6 +557,14 @@ export class Game {
         return true;
       },
       onViewportChanged: (width, height) => this.shaderPipeline?.setSize(width, height),
+      onCameraViewChanged: (enabled) => this.setThirdPerson(enabled),
+      onCloseGameplayModal: () => {
+        if (this.furnaceModal.isOpen) this.closeFurnaceAndResume();
+        else if (this.chestModal.isOpen) this.closeChestAndResume();
+        else if (this.tradeModal.isOpen) this.closeTradeAndResume();
+        else if (this.enchantModal.isOpen) this.closeEnchantAndResume();
+        else if (this.inventoryModal.isOpen) this.closeInventoryAndResume();
+      },
       onRenderDistanceChanged: (distance) => {
         this.world.setRenderDistance(distance);
         this.atmosphere.update();
@@ -598,6 +615,7 @@ export class Game {
       onDrop: () => this.input.triggerVirtualKeyPress('KeyQ'),
       onToggleFly: () => this.input.triggerVirtualKeyPress('KeyF'),
     });
+    this.setThirdPerson(readSettings().thirdPerson);
     this.persistence.bind(() => this.createSaveSnapshot());
     this.overlay.updateStatus(this.creativeMode, this.player.flyMode);
     if (savedGame) this.persistence.showRestored(this.world.editCount);
@@ -932,6 +950,16 @@ export class Game {
   ): Promise<void> {
     onProgress?.(0, 'Initializing gameplay systems...');
     await this.initializeOptionalFeatures();
+    const revision = this.texturePackRevision;
+    const initialPackId = this.activeTexturePackId;
+    const mobOverrides = await loadMobTextureOverrides(initialPackId);
+    if (revision === this.texturePackRevision) {
+      const release = this.mobTextures.setPack(initialPackId, mobOverrides);
+      this.mobs.setVisualStyler((species, visual) => this.mobTextures.apply(species, visual));
+      release();
+    } else {
+      for (const texture of mobOverrides.values()) texture.dispose();
+    }
     await this.initializePerfCapture();
     onProgress?.(0.04, 'Preparing initial spawn area...');
     await this.world.generateInitialAreaAsync(
@@ -943,6 +971,8 @@ export class Game {
     onProgress?.(0.98, 'Finalizing world...');
     this.persistence.markSnapshotReady();
     this.atmosphere.update();
+    this.clouds.update(0, this.player.position, this.weather.cloudCover, this.dayNight.skyBrightness);
+    this.thirdPersonView?.update(0);
     if (this.shaderPipeline) this.shaderPipeline.render();
     else this.renderer.render(this.scene, this.camera);
     onProgress?.(1, 'Ready');
@@ -1088,13 +1118,33 @@ export class Game {
   /** Switches the active texture pack live without reloading the world. */
   public async setTexturePack(packId: string): Promise<string> {
     const pack = resolveTexturePack(this.texturePacks, packId);
-    const tiles = await loadTexturePackTiles(pack);
+    const revision = ++this.texturePackRevision;
+    const [tiles, mobOverrides] = await Promise.all([
+      loadTexturePackTiles(pack), loadMobTextureOverrides(pack.id),
+    ]);
+    if (revision !== this.texturePackRevision) {
+      for (const texture of mobOverrides.values()) texture.dispose();
+      return this.activeTexturePackId;
+    }
     this.activeTexturePackId = pack.id;
     this.atlas.reloadTiles(tiles);
+    const releaseOldMobTextures = this.mobTextures.setPack(pack.id, mobOverrides);
+    this.mobs.setVisualStyler((species, visual) => this.mobTextures.apply(species, visual));
+    releaseOldMobTextures();
     this.hotbar.refresh();
     this.heldItemView.refreshEquipped(this.hotbar.selectedStack);
     updateSettings({ texturePack: pack.id });
     return pack.id;
+  }
+
+  private setThirdPerson(enabled: boolean): void {
+    if (enabled && !this.thirdPersonView) {
+      this.thirdPersonView = new ThirdPersonView(this.scene, this.player, this.world);
+    } else if (!enabled && this.thirdPersonView) {
+      this.thirdPersonView.dispose();
+      this.thirdPersonView = null;
+    }
+    this.heldItemView.setVisible(!enabled);
   }
 
   public start(): void {
@@ -1304,6 +1354,11 @@ export class Game {
         },
       });
     }
+
+    this.features.register({
+      id: 'clouds',
+      updates: { 'frame-end': (dt) => this.clouds.update(dt, this.player.position, this.weather.cloudCover, this.dayNight.skyBrightness) },
+    });
 
     this.features.register({
       id: 'atmosphere',
@@ -1527,6 +1582,7 @@ export class Game {
 
     const perfWorkStart = this.perfCapture ? performance.now() : 0;
     this.update(dt);
+    this.thirdPersonView?.update(this.vitals.dead ? 0 : dt);
     if (this.shaderPipeline) this.shaderPipeline.render();
     else this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
@@ -1579,7 +1635,7 @@ export class Game {
       this.inventoryModal.isOpen || this.furnaceModal.isOpen || this.chestModal.isOpen
       || this.tradeModal.isOpen || this.enchantModal.isOpen
     ) {
-      if (this.input.consumeKeyPress('KeyE') || this.input.consumeKeyPress('Escape')) {
+      if (this.input.consumeKeyPress('KeyE')) {
         if (this.furnaceModal.isOpen) this.closeFurnaceAndResume();
         else if (this.chestModal.isOpen) this.closeChestAndResume();
         else if (this.tradeModal.isOpen) this.closeTradeAndResume();

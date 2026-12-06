@@ -47,6 +47,13 @@ export class MobManager implements MobRuntime {
   /** Snapshots for unregistered species remain dormant instead of disappearing on save. */
   private readonly dormantSnapshots = new Map<MobEntityId, SavedMobSnapshot>();
   private nextEntityId = 1;
+  private visualStyler: ((species: MobSpeciesId, visual: unknown) => void) | null = null;
+
+  /** Restyles existing and future entities without altering their gameplay state. */
+  public setVisualStyler(styler: ((species: MobSpeciesId, visual: unknown) => void) | null): void {
+    this.visualStyler = styler;
+    if (styler) for (const entity of this.entities) styler(entity.species, entity.visual);
+  }
 
   public constructor(
     species: Iterable<AnySpecies> = [],
@@ -167,6 +174,7 @@ export class MobManager implements MobRuntime {
       state: data.state,
       visual: data.visual,
     };
+    this.visualStyler?.(entity.species, entity.visual);
     this.entities.push(entity);
     this.entitiesById.set(entity.id, entity);
     return entity;

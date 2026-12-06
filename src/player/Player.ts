@@ -231,7 +231,7 @@ export class Player {
     }
   }
 
-  private syncCamera(): void {
+  public syncCamera(): void {
     this.camera.position.set(
       this.position.x,
       this.position.y + this.eyeHeight,

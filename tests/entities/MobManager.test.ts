@@ -77,6 +77,20 @@ describe('MobManager', () => {
     expect(manager.hasSpeciesWithinHorizontal('passive-test', second.position, 0.5)).toBe(true);
   });
 
+  it('styles already present and newly spawned visuals', () => {
+    const species = createSpecies('test');
+    const manager = new MobManager([species.behavior]);
+    const first = spawn(manager, species.behavior);
+    const style = vi.fn();
+    manager.setVisualStyler(style);
+    expect(style).toHaveBeenCalledWith('test', first.visual);
+    const second = spawn(manager, species.behavior);
+    expect(style).toHaveBeenCalledWith('test', second.visual);
+    manager.setVisualStyler(null);
+    spawn(manager, species.behavior);
+    expect(style).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects duplicate registration and spawning through an unregistered behavior', () => {
     const registered = createSpecies('test');
     const duplicate = createSpecies('test');

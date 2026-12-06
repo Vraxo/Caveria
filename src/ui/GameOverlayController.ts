@@ -58,6 +58,8 @@ interface GameOverlayDependencies {
   onRenderDistanceChanged: (distance: number) => void;
   onShadersChanged: (enabled: boolean) => Promise<boolean>;
   onViewportChanged: (width: number, height: number) => void;
+  onCameraViewChanged: (thirdPerson: boolean) => void;
+  onCloseGameplayModal: () => void;
   onBeforeWorldSwitch: (saveCurrent: boolean) => void;
   onDeleteWorld: (world: WorldSummary) => void;
   onWorldStarted: () => void;
@@ -83,6 +85,10 @@ const SPLASHES = [
 /** Owns title/world/pause menus, pointer lock, resize, inventory, status, and options UI. */
 export class GameOverlayController {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly onCameraViewChanged: (thirdPerson: boolean) => void;
+  private readonly onCloseGameplayModal: () => void;
+  private readonly cameraViewButton = document.getElementById('camera-view-button') as HTMLButtonElement | null;
+  private thirdPerson = false;
   private readonly onShadersChanged: (enabled: boolean) => Promise<boolean>;
   private readonly onViewportChanged: (width: number, height: number) => void;
   private readonly shaderButton = document.getElementById('shader-button') as HTMLButtonElement | null;
@@ -178,6 +184,9 @@ export class GameOverlayController {
 
   constructor(deps: GameOverlayDependencies) {
     this.renderer = deps.renderer;
+    this.onCameraViewChanged = deps.onCameraViewChanged;
+    this.onCloseGameplayModal = deps.onCloseGameplayModal;
+    this.thirdPerson = readSettings().thirdPerson;
     this.onShadersChanged = deps.onShadersChanged;
     this.onViewportChanged = deps.onViewportChanged;
     this.camera = deps.camera;
@@ -203,6 +212,7 @@ export class GameOverlayController {
     document.getElementById('menu-splash')!.textContent =
       SPLASHES[Math.floor(Math.random() * SPLASHES.length)];
     this.setupEvents();
+    this.updateCameraViewButton();
     if (readSettings().shaders) void this.setShaders(true);
     this.updateAudioToggle();
     this.updateTexturePackButton();
@@ -229,6 +239,12 @@ export class GameOverlayController {
     } finally {
       this.shaderButton.disabled = false;
     }
+  }
+
+  private updateCameraViewButton(): void {
+    if (!this.cameraViewButton) return;
+    this.cameraViewButton.textContent = `Camera: ${this.thirdPerson ? 'Third' : 'First'} Person`;
+    this.cameraViewButton.setAttribute('aria-pressed', String(this.thirdPerson));
   }
 
   /** Mounts the biome size, FOV, and volume sliders on the settings screens. */
@@ -334,6 +350,7 @@ export class GameOverlayController {
   }
 
   public resumeGameplay(): void {
+    if (this.resumeOnEscapeRelease) return;
     this.requestPlay();
   }
 
@@ -435,6 +452,12 @@ export class GameOverlayController {
       this.toggleAudio();
     });
     this.menuAudioEl.addEventListener('click', () => this.toggleAudio());
+    this.cameraViewButton?.addEventListener('click', () => {
+      this.thirdPerson = !this.thirdPerson;
+      updateSettings({ thirdPerson: this.thirdPerson });
+      this.onCameraViewChanged(this.thirdPerson);
+      this.updateCameraViewButton();
+    });
     this.shaderButton?.addEventListener('click', () => void this.setShaders(!this.shadersEnabled));
     this.texturePackEl?.addEventListener('click', () => void this.cycleTexturePack());
     this.fullscreenEl.addEventListener('click', () => void this.toggleFullscreen());
@@ -470,6 +493,7 @@ export class GameOverlayController {
     window.addEventListener('keyup', (event) => {
       if (event.code !== 'Escape' || !this.resumeOnEscapeRelease) return;
       this.resumeOnEscapeRelease = false;
+      this.pauseUnlockSuppressed = false;
       this.requestPlay();
     });
     document.addEventListener('fullscreenchange', () => this.updateFullscreenButton());
@@ -539,6 +563,16 @@ export class GameOverlayController {
   }
 
   private handleMenuKey(event: KeyboardEvent): void {
+    if (event.code === 'Escape' && this.isGameplayModalOpen()) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.resumeOnEscapeRelease = true;
+        this.pauseUnlockSuppressed = true;
+        this.input.consumeKeyPress('Escape');
+        this.onCloseGameplayModal();
+      }
+      return;
+    }
     if (this.overlayEl.classList.contains('hidden')) return;
     if (event.code === 'Enter' && this.activeMenu === 'create-world') {
       event.preventDefault();

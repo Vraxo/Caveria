@@ -44,6 +44,18 @@ describe('GameSettings', () => {
     expect(readSettings().shaders).toBe(false);
   });
 
+  it('defaults to first person and persists third-person preference', () => {
+    const store = stubLocalStorage();
+    expect(readSettings().thirdPerson).toBe(false);
+    store.set('caveria-settings-v1', JSON.stringify({ thirdPerson: 'true' }));
+    expect(readSettings().thirdPerson).toBe(false);
+    updateSettings({ thirdPerson: true });
+    updateSettings({ shaders: true });
+    expect(readSettings().thirdPerson).toBe(true);
+    updateSettings({ thirdPerson: false });
+    expect(readSettings().thirdPerson).toBe(false);
+  });
+
   it('uses a lower first-run render distance on touch devices but honors saved choices', () => {
     const store = stubLocalStorage();
     vi.stubGlobal('navigator', { maxTouchPoints: 5 });
