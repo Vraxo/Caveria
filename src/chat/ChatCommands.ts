@@ -27,7 +27,7 @@ export const TIME_PRESETS = {
 const HELP_TEXT =
   'Commands: /time <day|noon|night|midnight|0-23>, /weather <clear|rain|storm>, /help';
 
-const WEATHER_ALIASES: Readonly<Record<string, ChatWeatherPhase>> = {
+export const WEATHER_ALIASES: Readonly<Record<string, ChatWeatherPhase>> = {
   clear: 'clear',
   rain: 'rain',
   storm: 'storm',
@@ -61,13 +61,13 @@ export function runChatInput(raw: string, deps: ChatCommandDeps): string {
       if (!deps.dayNightEnabled) return 'Time controls are disabled for this world.';
       // Accept both "/time day" and the familiar "/time set day" spelling.
       const key = (arg === 'set' ? (parts[2] ?? '').toLowerCase() : arg) as keyof typeof TIME_PRESETS;
-      const preset = TIME_PRESETS[key];
+      const preset = Object.hasOwn(TIME_PRESETS, key) ? TIME_PRESETS[key] : undefined;
       if (preset !== undefined) {
         deps.setTimeOfDay(preset);
         return `Time set to ${key}.`;
       }
-      if (/^\d{1,2}$/.test(arg)) {
-        const hour = Number(arg);
+      if (/^\d{1,2}$/.test(key)) {
+        const hour = Number(key);
         if (hour <= 23) {
           deps.setTimeOfDay(hourToTimeOfDay(hour));
           return `Time set to ${String(hour).padStart(2, '0')}:00.`;
@@ -78,7 +78,7 @@ export function runChatInput(raw: string, deps: ChatCommandDeps): string {
 
     case 'weather': {
       if (!deps.weatherEnabled) return 'Weather controls are disabled for this world.';
-      const phase = WEATHER_ALIASES[arg];
+      const phase = Object.hasOwn(WEATHER_ALIASES, arg) ? WEATHER_ALIASES[arg] : undefined;
       if (!phase) return 'Usage: /weather <clear|rain|storm>';
       deps.setWeather(phase);
       return `Weather set to ${phase}.`;

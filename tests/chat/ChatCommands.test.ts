@@ -37,6 +37,9 @@ describe('chat commands', () => {
     // 18:00 -> fraction 0.5 (timeOfDay 0 = 06:00).
     expect(deps.setTimeOfDay).toHaveBeenLastCalledWith(0.5);
 
+    expect(runChatInput('/time set 18', deps)).toBe('Time set to 18:00.');
+    expect(deps.setTimeOfDay).toHaveBeenLastCalledWith(0.5);
+
     expect(runChatInput('/time midnight', deps)).toBe('Time set to midnight.');
     expect(deps.setTimeOfDay).toHaveBeenCalledWith(TIME_PRESETS.midnight);
   });
@@ -53,6 +56,8 @@ describe('chat commands', () => {
     expect(runChatInput('/time', deps)).toContain('Usage: /time');
     expect(runChatInput('/time banana', deps)).toContain('Usage: /time');
     expect(runChatInput('/time 24', deps)).toContain('Usage: /time');
+    expect(runChatInput('/time set 24', deps)).toContain('Usage: /time');
+    expect(runChatInput('/time constructor', deps)).toContain('Usage: /time');
     expect(deps.setTimeOfDay).not.toHaveBeenCalled();
   });
 
@@ -71,6 +76,7 @@ describe('chat commands', () => {
     expect(runChatInput('/weather clear', deps)).toBe('Weather set to clear.');
     expect(deps.setWeather).toHaveBeenLastCalledWith('clear');
     expect(runChatInput('/weather sunny', deps)).toContain('Usage: /weather');
+    expect(runChatInput('/weather constructor', deps)).toContain('Usage: /weather');
 
     const disabled = createDeps({ weatherEnabled: false });
     expect(runChatInput('/weather rain', disabled)).toBe(
