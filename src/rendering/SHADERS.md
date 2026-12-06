@@ -1,14 +1,19 @@
 # Optional enhanced rendering
 
 The Options > Shaders toggle is off by default and requires no download or paid service.
-When enabled it renders an alpha-tested terrain depth map in a 96-block-wide region around
-the player. A soft depth comparison attenuates skylight as the sun moves; local block light
-is not shadowed. The map is skipped at night. Terrain, including cutout foliage, casts these
-shadows; creatures and held items do not currently cast or receive them.
+When enabled it renders an alpha-tested terrain and creature depth map in a 96-block-wide
+region around the player. A soft depth comparison attenuates sunlight as the sun moves;
+local block light is not shadowed. The depth pass is skipped at night. Creatures using basic
+materials cast and receive these shadows; first-person held items do not.
 
-Water uses animated procedural surface highlights and a grazing-angle sky-colored tint,
-not physical reflections, refraction, or displaced waves. The normal renderer draws the sky
-and other entities directly: there is no full-screen bloom or post-processing color conversion.
-These effects add a depth pass and GPU work while enabled; turning the option off restores
-original materials and disposes the shadow target. No performance claims are made without
-browser profiling. Visual and GPU compatibility should be checked in a real browser.
+The renderer samples nearby exposed water twice per second and captures a half-resolution
+mirrored scene above the nearest water plane, plus the scene behind the water from the player
+camera. The top surface combines these captures using a Fresnel term and animated ripple
+perturbations. These are real scene-based planar reflections and screen-space refraction,
+not ray tracing: only one nearby water height is reflected, off-screen refraction is not
+available, and underwater or other-height surfaces fall back to normal water shading.
+The captures hide water and the first-person item to prevent recursion. No bloom is applied.
+
+These effects add depth and scene-render passes and GPU memory while enabled; disabling the
+option restores materials and disposes the render targets. No performance claims are made
+without browser profiling. Visual and GPU compatibility should be checked in a real browser.

@@ -544,7 +544,7 @@ export class Game {
           return false;
         }
         const { ShaderPipeline } = await import('../rendering/ShaderPipeline');
-        this.shaderPipeline = new ShaderPipeline(this.renderer, this.scene, this.camera, this.world.shaderMaterials, this.dayNight);
+        this.shaderPipeline = new ShaderPipeline(this.renderer, this.scene, this.camera, this.world.shaderMaterials, this.dayNight, this.world, () => this.mobs.getVisualRoots());
         return true;
       },
       onViewportChanged: (width, height) => this.shaderPipeline?.setSize(width, height),
