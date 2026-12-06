@@ -1,129 +1,94 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { ShaderPipeline } from '../../src/rendering/ShaderPipeline';
-import { applyVoxelLightingShader, createVoxelLightUniforms } from '../../src/rendering/VoxelMaterial';
 import { BlockId } from '../../src/content/BlockId';
 import type { DayNightCycle } from '../../src/rendering/DayNightCycle';
 
 function makeRenderer() {
   let target: THREE.WebGLRenderTarget | null = null;
-  const clear = new THREE.Color(0x123456);
   return {
-    autoClear: true,
     clippingPlanes: [] as THREE.Plane[],
     getDrawingBufferSize: (out: THREE.Vector2) => out.set(800, 600),
     getRenderTarget: () => target,
     setRenderTarget: vi.fn((value: THREE.WebGLRenderTarget | null) => { target = value; }),
-    getClearAlpha: () => 1,
-    getClearColor: (out: THREE.Color) => out.copy(clear),
-    setClearColor: vi.fn(), clear: vi.fn(), render: vi.fn(),
+    render: vi.fn(),
   };
 }
 
 describe('optional shader pipeline', () => {
-  it('adds terrain shadow and water code and restores original materials on disable', () => {
+  it('fades captures with distance and restores water material on disable', () => {
     const renderer = makeRenderer();
     const opaque = new THREE.MeshBasicMaterial();
     const water = new THREE.MeshBasicMaterial();
-    const uniforms = createVoxelLightUniforms();
-    applyVoxelLightingShader(opaque, uniforms, 'opaque');
-    applyVoxelLightingShader(water, uniforms, 'water');
-    const originalOpaque = opaque.onBeforeCompile;
-    const originalWater = water.onBeforeCompile;
-    const day = { timeOfDay: 0.25 } as DayNightCycle;
-    const scene = new THREE.Scene();
-    const creature = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
-    const creatureOriginal = creature.material.onBeforeCompile;
-    const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, scene, new THREE.PerspectiveCamera(), { opaque, water }, day, { getBlock: () => 0 }, () => [creature]);
-    const shader = {
-      uniforms: {},
-      vertexShader: '#include <begin_vertex>',
-      fragmentShader: '#include <color_fragment>\n#include <alphamap_fragment>',
-    };
+    const original = water.onBeforeCompile;
+    const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, new THREE.Scene(), new THREE.PerspectiveCamera(),
+      { opaque, water }, { timeOfDay: 0.25 } as DayNightCycle, { getBlock: () => BlockId.Air }, () => []);
+    const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <alphamap_fragment>' };
     water.onBeforeCompile(shader as never, renderer as unknown as THREE.WebGLRenderer);
-    expect(shader.fragmentShader).toContain('caveriaShadow()');
+    expect(shader.fragmentShader).toContain('smoothstep(12.0, 22.0');
     expect(shader.fragmentShader).toContain('caveriaWaterTime');
-    expect(shader.fragmentShader).toContain('caveriaReflection');
-    expect(shader.fragmentShader).toContain('caveriaRefraction');
-    const terrainShader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>' };
-    opaque.onBeforeCompile(terrainShader as never, renderer as unknown as THREE.WebGLRenderer);
-    expect(terrainShader.fragmentShader).toContain('combinedLight * caveriaAmbient()');
+    expect(shader.fragmentShader).not.toContain('caveriaShadow');
     pipeline.render();
-    expect(renderer.render).toHaveBeenCalledTimes(5);
-    expect(creature.layers.isEnabled(2)).toBe(true);
-    expect(creature.material.onBeforeCompile).not.toBe(creatureOriginal);
-    expect(scene.overrideMaterial).toBeNull();
-    expect(renderer.getRenderTarget()).toBeNull();
-    day.timeOfDay = 0.75;
-    pipeline.render();
-    expect(renderer.render).toHaveBeenCalledTimes(8); // night skips the sun-shadow pass
+    expect(renderer.render).toHaveBeenCalledTimes(1);
     pipeline.dispose();
-    expect(opaque.onBeforeCompile).toBe(originalOpaque);
-    expect(water.onBeforeCompile).toBe(originalWater);
-    expect(creature.material.onBeforeCompile).toBe(creatureOriginal);
-    expect(creature.layers.isEnabled(2)).toBe(false);
-  });
-  it('captures and restores reflection and refraction state for nearby water', () => {
-    const renderer = makeRenderer();
-    const opaque = new THREE.MeshBasicMaterial();
-    const water = new THREE.MeshBasicMaterial();
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.set(0, 4, 0);
-    camera.updateMatrixWorld();
-    const scene = new THREE.Scene();
-    const plane = new THREE.Plane();
-    renderer.clippingPlanes = [plane];
-    const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, scene, camera,
-      { opaque, water }, { timeOfDay: 0.75 } as DayNightCycle,
-      { getBlock: (_x, y, _z) => y === 0 ? BlockId.Water : BlockId.Air }, () => []);
-    pipeline.render();
-    expect(renderer.render).toHaveBeenCalledTimes(5); // refraction, reflection, two ambient depth draws, final
-    expect(renderer.clippingPlanes).toEqual([plane]);
-    expect(renderer.getRenderTarget()).toBeNull();
-    expect(camera.visible).toBe(true);
-    expect(water.visible).toBe(true);
-    pipeline.setSize(500, 300);
-    pipeline.dispose();
+    expect(water.onBeforeCompile).toBe(original);
   });
 
-  it('restores renderer and water state if a capture fails', () => {
+  it('excludes weather from captures, restores it, and fades capture on discovery and loss', () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const renderer = makeRenderer();
+      const camera = new THREE.PerspectiveCamera();
+      camera.position.y = 4;
+      camera.updateMatrixWorld();
+      const scene = new THREE.Scene();
+      const weather = new THREE.Points();
+      weather.userData.excludeFromWaterReflection = true;
+      scene.add(weather);
+      const visible: boolean[] = [];
+      renderer.render.mockImplementation(() => { visible.push(weather.visible); });
+      let hasWater = true;
+      const water = new THREE.MeshBasicMaterial();
+      const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, scene, camera,
+        { opaque: new THREE.MeshBasicMaterial(), water }, { timeOfDay: 0.75 } as DayNightCycle,
+        { getBlock: (_x, y) => hasWater && y === 0 ? BlockId.Water : BlockId.Air }, () => []);
+      const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <alphamap_fragment>' };
+      water.onBeforeCompile(shader as never, renderer as unknown as THREE.WebGLRenderer);
+      pipeline.render();
+      expect(visible).toEqual([false, false, true]);
+      expect(shader.uniforms.caveriaWaterCapture.value).toBe(0);
+      now += 100;
+      pipeline.render();
+      const strength = shader.uniforms.caveriaWaterCapture.value;
+      expect(strength).toBeGreaterThan(0);
+      hasWater = false;
+      now += 500;
+      pipeline.render();
+      expect(shader.uniforms.caveriaWaterCapture.value).toBeLessThan(strength);
+      expect(weather.visible).toBe(true);
+      expect(renderer.getRenderTarget()).toBeNull();
+      pipeline.dispose();
+    } finally { clock.mockRestore(); }
+  });
+
+  it('restores state when a water capture fails', () => {
     const renderer = makeRenderer();
-    const opaque = new THREE.MeshBasicMaterial();
-    const water = new THREE.MeshBasicMaterial();
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.y = 4;
+    const camera = new THREE.PerspectiveCamera(); camera.position.y = 4;
     const scene = new THREE.Scene();
-    const originalPlanes = [new THREE.Plane()];
-    renderer.clippingPlanes = originalPlanes;
+    const weather = new THREE.Points(); weather.userData.excludeFromWaterReflection = true; scene.add(weather);
+    const water = new THREE.MeshBasicMaterial();
+    const planes = [new THREE.Plane()]; renderer.clippingPlanes = planes;
     renderer.render.mockImplementation(() => { throw new Error('capture failed'); });
     const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, scene, camera,
-      { opaque, water }, { timeOfDay: 0.75 } as DayNightCycle,
-      { getBlock: (_x, y, _z) => y === 0 ? BlockId.Water : BlockId.Air }, () => []);
+      { opaque: new THREE.MeshBasicMaterial(), water }, { timeOfDay: 0.75 } as DayNightCycle,
+      { getBlock: (_x, y) => y === 0 ? BlockId.Water : BlockId.Air }, () => []);
     expect(() => pipeline.render()).toThrow('capture failed');
-    expect(renderer.clippingPlanes).toBe(originalPlanes);
-    expect(renderer.getRenderTarget()).toBeNull();
+    expect(weather.visible).toBe(true);
     expect(camera.visible).toBe(true);
     expect(water.visible).toBe(true);
-    pipeline.dispose();
-  });
-
-  it('restores camera layers and renderer state when ambient depth rendering fails', () => {
-    const renderer = makeRenderer();
-    const camera = new THREE.PerspectiveCamera();
-    camera.layers.enable(4);
-    const originalLayers = camera.layers.mask;
-    const scene = new THREE.Scene();
-    renderer.render.mockImplementation(() => { throw new Error('ambient failed'); });
-    const pipeline = new ShaderPipeline(renderer as unknown as THREE.WebGLRenderer, scene, camera,
-      { opaque: new THREE.MeshBasicMaterial(), water: new THREE.MeshBasicMaterial() },
-      { timeOfDay: 0.75 } as DayNightCycle, { getBlock: () => BlockId.Air }, () => []);
-    expect(() => pipeline.render()).toThrow('ambient failed');
-    expect(camera.layers.mask).toBe(originalLayers);
-    expect(camera.visible).toBe(true);
+    expect(renderer.clippingPlanes).toBe(planes);
     expect(renderer.getRenderTarget()).toBeNull();
-    expect(renderer.autoClear).toBe(true);
-    expect(scene.overrideMaterial).toBeNull();
     pipeline.dispose();
   });
-
 });

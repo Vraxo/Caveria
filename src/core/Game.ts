@@ -1138,13 +1138,14 @@ export class Game {
     releaseOldMobTextures();
     this.hotbar.refresh();
     this.heldItemView.refreshEquipped(this.hotbar.selectedStack);
+    this.thirdPersonView?.refreshItem();
     updateSettings({ texturePack: pack.id });
     return pack.id;
   }
 
   private setThirdPerson(enabled: boolean): void {
     if (enabled && !this.thirdPersonView) {
-      this.thirdPersonView = new ThirdPersonView(this.scene, this.player, this.world);
+      this.thirdPersonView = new ThirdPersonView(this.scene, this.player, this.world, this.atlas);
     } else if (!enabled && this.thirdPersonView) {
       this.thirdPersonView.dispose();
       this.thirdPersonView = null;
@@ -1587,7 +1588,12 @@ export class Game {
 
     const perfWorkStart = this.perfCapture ? performance.now() : 0;
     this.update(dt);
-    this.thirdPersonView?.update(this.vitals.dead ? 0 : dt);
+    this.thirdPersonView?.update(this.vitals.dead ? 0 : dt, {
+      ...this.heldItemView.thirdPersonActions,
+      equipped: this.hotbar.selectedStack,
+      armor: this.armor.snapshot(),
+      mounted: this.camelRiding?.isRiding ?? false,
+    });
     if (this.shaderPipeline) this.shaderPipeline.render();
     else this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
