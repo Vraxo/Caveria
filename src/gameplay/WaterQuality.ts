@@ -9,13 +9,33 @@ export function getWaterQuality(world: World, x: number, y: number, z: number): 
   const wz = Math.floor(z);
   const surface = world.terrainGen.getSurfaceHeight(wx, wz);
   const biome = world.terrainGen.getSurfaceBiomeDefinition(wx, wz, surface);
-  const hash = coordinateHash(wx, wy, wz);
+  return classifyWaterQuality(wx, wy, wz, surface, biome.surfaceWater === 'fresh');
+}
 
-  if (wy >= surface - 3) {
-    if (biome.surfaceWater === 'fresh') return 'fresh';
+/** Batch mesh sampling reuses biome and terrain calculations for each horizontal column. */
+export function createWaterQualitySampler(world: World): (x: number, y: number, z: number) => WaterQuality {
+  const columns = new Map<string, { surface: number; fresh: boolean }>();
+  return (x, y, z) => {
+    const wx = Math.floor(x), wy = Math.floor(y), wz = Math.floor(z);
+    const key = `${wx},${wz}`;
+    let column = columns.get(key);
+    if (!column) {
+      const surface = world.terrainGen.getSurfaceHeight(wx, wz);
+      const biome = world.terrainGen.getSurfaceBiomeDefinition(wx, wz, surface);
+      column = { surface, fresh: biome.surfaceWater === 'fresh' };
+      columns.set(key, column);
+    }
+    return classifyWaterQuality(wx, wy, wz, column.surface, column.fresh);
+  };
+}
+
+function classifyWaterQuality(x: number, y: number, z: number, surface: number, fresh: boolean): WaterQuality {
+  const hash = coordinateHash(x, y, z);
+  if (y >= surface - 3) {
+    if (fresh) return 'fresh';
     return hash % 5 === 0 ? 'murky' : 'fresh';
   }
-  if (wy < 24 || hash % 7 === 0) return 'tainted';
+  if (y < 24 || hash % 7 === 0) return 'tainted';
   return 'murky';
 }
 

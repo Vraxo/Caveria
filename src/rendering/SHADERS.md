@@ -6,6 +6,11 @@ region around the player. A soft depth comparison attenuates sunlight as the sun
 local block light is not shadowed. The depth pass is skipped at night. Creatures using basic
 materials cast and receive these shadows; first-person held items do not.
 
+A half-resolution camera-depth pass supplies a small screen-space contact-occlusion effect
+on terrain and basic-material creatures. It darkens nearby overlapping surfaces without a
+full-screen bloom pass. It cannot see off-screen objects or infer true indirect illumination,
+and is intentionally disabled in the reflection and refraction captures.
+
 The renderer samples nearby exposed water twice per second and captures a half-resolution
 mirrored scene above the nearest water plane, plus the scene behind the water from the player
 camera. The top surface combines these captures using a Fresnel term and animated ripple

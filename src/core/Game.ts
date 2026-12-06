@@ -616,6 +616,10 @@ export class Game {
     )
       ? import('../gameplay/WaterSurvivalSystem')
       : Promise.resolve(null);
+    const waterAppearancePromise = (isMechanicEnabled(this.featureProfile, 'water-survival')
+      || isMechanicEnabled(this.featureProfile, 'fishing'))
+      ? import('../rendering/WaterAppearance')
+      : Promise.resolve(null);
     const weatherModulePromise = isMechanicEnabled(this.featureProfile, 'weather')
       ? import('../rendering/WeatherSystem')
       : Promise.resolve(null);
@@ -754,6 +758,7 @@ export class Game {
     const [
       temperatureModule,
       waterSurvivalModule,
+      waterAppearanceModule,
       weatherModule,
       fishingModule,
       farmingModule,
@@ -769,6 +774,7 @@ export class Game {
     ] = await Promise.all([
       temperatureModulePromise,
       waterSurvivalModulePromise,
+      waterAppearancePromise,
       weatherModulePromise,
       fishingModulePromise,
       farmingModulePromise,
@@ -782,6 +788,20 @@ export class Game {
       wandererBehaviorPromise,
       vaultSentinelPromise,
     ]);
+
+    if (waterAppearanceModule) {
+      // Shader preferences can load asynchronously while world features initialize. Rebuild
+      // the optional pipeline around the new material hook to preserve both toggles.
+      const previousPipeline = this.shaderPipeline;
+      const Pipeline = previousPipeline?.constructor as typeof import('../rendering/ShaderPipeline').ShaderPipeline | undefined;
+      previousPipeline?.dispose();
+      this.shaderPipeline = null;
+      waterAppearanceModule.installWaterQualityMaterial(this.world.shaderMaterials.water);
+      this.world.setWaterAppearance((geometry, x, z) =>
+        waterAppearanceModule.applyWaterQualityGeometry(geometry, this.world, x, z));
+      if (Pipeline) this.shaderPipeline = new Pipeline(this.renderer, this.scene, this.camera,
+        this.world.shaderMaterials, this.dayNight, this.world, () => this.mobs.getVisualRoots());
+    }
 
     if (structuresModules) {
       const [placerModule, lootModule] = structuresModules;

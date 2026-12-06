@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockId } from '../../src/content/BlockId';
 import { ItemId } from '../../src/items/Item';
@@ -219,7 +220,7 @@ function createUninitializedGame(profile: WorldFeatureProfile) {
     savedWeather: { phase: 'rain', intensity: 0.5, timeRemaining: 20 },
     mobs,
     player: {},
-    world: {},
+    world: { shaderMaterials: { water: new THREE.MeshBasicMaterial() }, setWaterAppearance: vi.fn() },
     scene: {},
     vitals: {},
     armor: {},
@@ -583,6 +584,20 @@ describe('Game optional feature initialization', () => {
     expect(clearCrop.call(game, 4, 8, 2)).toBe(false);
     expect(blocks.get('4,8,2')).toBe(BlockId.FarmlandWet);
     expect(blocks.get('4,9,2')).toBe(BlockId.Air);
+  });
+
+  it('installs quality visuals if either water survival or fishing is enabled', async () => {
+    const profile = setMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'water-survival', false);
+    const { game } = createUninitializedGame(profile);
+    await initializeOptionalFeatures(game);
+    expect((game.world as { setWaterAppearance: ReturnType<typeof vi.fn> }).setWaterAppearance).toHaveBeenCalledOnce();
+  });
+
+  it('does not install quality visuals when both quality mechanics are disabled', async () => {
+    const profile = setMechanicEnabled(setMechanicEnabled(DEFAULT_WORLD_FEATURE_PROFILE, 'water-survival', false), 'fishing', false);
+    const { game } = createUninitializedGame(profile);
+    await initializeOptionalFeatures(game);
+    expect((game.world as { setWaterAppearance: ReturnType<typeof vi.fn> }).setWaterAppearance).not.toHaveBeenCalled();
   });
 
   it('skips fishing construction independently when fishing is disabled', async () => {
