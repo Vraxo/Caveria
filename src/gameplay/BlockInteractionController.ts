@@ -23,6 +23,8 @@ import { BlockHighlight } from '../rendering/Highlight';
 import { MiningOverlay } from '../rendering/MiningOverlay';
 import { Hotbar } from '../ui/Hotbar';
 import { BlockId } from '../content/BlockId';
+import { wallTorchForNormal } from '../content/WallTorch';
+import { isBlockSolid } from '../content/BlockQueries';
 import { BLOCKS } from '../content/BlockRegistry';
 import { CHUNK_HEIGHT } from '../world/Chunk';
 import { World } from '../world/World';
@@ -177,7 +179,7 @@ export class BlockInteractionController {
     this.updateMining(dt, creativeMode);
 
     if (this.input.consumeMousePress(1) && this.hit) {
-      this.hotbar.pickBlock(this.hit.blockId, creativeMode);
+      this.hotbar.pickBlock(wallTorchForId(this.hit.blockId), creativeMode);
     }
 
   }
@@ -385,7 +387,13 @@ export class BlockInteractionController {
     const itemDefinition = ITEMS[held.id];
     if (itemDefinition.placeBlockId === null) return;
 
-    const placeBlock = itemDefinition.placeBlockId;
+    let placeBlock = itemDefinition.placeBlockId;
+    if (placeBlock === BlockId.Torch && this.hit.normalY < 0) return;
+    if (placeBlock === BlockId.Torch && this.hit.normalY === 0) {
+      const wallTorch = wallTorchForNormal(this.hit.normalX, this.hit.normalZ);
+      if (!wallTorch || !isBlockSolid(this.world.getBlock(this.hit.blockX, this.hit.blockY, this.hit.blockZ))) return;
+      placeBlock = wallTorch;
+    }
     const placeDefinition = BLOCKS[placeBlock];
 
     const existing = this.world.getBlock(placeX, placeY, placeZ);
@@ -393,7 +401,7 @@ export class BlockInteractionController {
       ? existing === BlockId.Air
       : BLOCKS[existing].replaceable === true;
     if (!canReplace) return;
-    if (!this.blockSupportRegistry.isSupported(
+    if (placeDefinition.supportBehavior !== 'wall-torch' && !this.blockSupportRegistry.isSupported(
       placeDefinition.supportBehavior,
       this.world,
       placeX,
@@ -472,6 +480,10 @@ export class BlockInteractionController {
 
     this.removeUnsupportedAt(blockX, blockY + 1, blockZ, creativeMode);
     this.removeUnsupportedAt(blockX, blockY - 1, blockZ, creativeMode);
+    this.removeUnsupportedAt(blockX + 1, blockY, blockZ, creativeMode);
+    this.removeUnsupportedAt(blockX - 1, blockY, blockZ, creativeMode);
+    this.removeUnsupportedAt(blockX, blockY, blockZ + 1, creativeMode);
+    this.removeUnsupportedAt(blockX, blockY, blockZ - 1, creativeMode);
     this.updateTarget();
   }
 
@@ -504,4 +516,8 @@ export class BlockInteractionController {
     this.removeUnsupportedAt(x, y + 1, z, creativeMode);
     this.removeUnsupportedAt(x, y - 1, z, creativeMode);
   }
+}
+
+function wallTorchForId(id: BlockId): BlockId {
+  return id >= BlockId.WallTorchPosX && id <= BlockId.WallTorchNegZ ? BlockId.Torch : id;
 }

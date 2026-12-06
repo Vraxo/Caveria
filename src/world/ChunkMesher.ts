@@ -174,7 +174,7 @@ export function buildChunkMeshData(
         if (!isCube) {
           const shape = def.shape;
           if (shape === 'torch') {
-            emitTorchGeometry(opaque, atlas, lx, y, lz, light[rowBase + lx]);
+            emitTorchGeometry(opaque, atlas, lx, y, lz, light[rowBase + lx], blockId);
           } else if (shape === 'bed') {
             emitBedGeometry(
               opaque,

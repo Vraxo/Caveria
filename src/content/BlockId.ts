@@ -44,4 +44,8 @@ export enum BlockId {
   Campfire = 41,
   LitCampfire = 42,
   EnchantingTable = 43,
+  WallTorchPosX = 44,
+  WallTorchNegX = 45,
+  WallTorchPosZ = 46,
+  WallTorchNegZ = 47,
 }

@@ -333,6 +333,7 @@ export class Game {
     this.vitals = new PlayerVitals(
       () => {
         this.camelRiding?.dismount();
+        this.player.velocity.set(0, 0, 0);
         this.interactions.clearTarget();
         if (!this.keepInventoryEnabled) this.spillPlayerLoot();
         this.overlay.setDeathScreenActive(true);
@@ -1571,6 +1572,7 @@ export class Game {
 
     if (
       this.input.isPointerLocked &&
+      !this.vitals.dead &&
       !this.inventoryModal.isOpen &&
       !this.furnaceModal.isOpen &&
       !this.chestModal.isOpen &&
@@ -1631,7 +1633,7 @@ export class Game {
         this.armor.hasFullGoldSet
       ) * (this.temperature?.movementMultiplier ?? 1) * this.statusEffects.movementMultiplier;
       let remaining = dt;
-      while (remaining > 0) {
+      while (remaining > 0 && !this.vitals.dead) {
         const step = Math.min(remaining, maxStep);
         if (!this.camelRiding?.update(step, this.input)) {
           this.player.updatePhysics(
@@ -1681,7 +1683,9 @@ export class Game {
       this.interactions.activelyMining;
 
     this.heldItemView.setEquipped(this.hotbar.selectedStack);
-    this.heldItemView.update(dt, horizSpeed, activelyMining, this.player.crouching);
+    if (!this.vitals.dead) {
+      this.heldItemView.update(dt, horizSpeed, activelyMining, this.player.crouching);
+    }
 
     this.features.update('frame-end', dt);
     this.debugHud.update(

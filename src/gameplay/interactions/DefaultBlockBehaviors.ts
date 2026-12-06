@@ -1,4 +1,5 @@
 import { BLOCK_BREAK, BLOCK_USE } from '../../content/BlockCapabilities';
+import { wallTorchNormal } from '../../content/WallTorch';
 import { BlockId } from '../../content/BlockId';
 import { isBlockSolid } from '../../content/BlockQueries';
 import { VoxelHit } from '../../player/Raycaster';
@@ -51,6 +52,10 @@ export function createDefaultBlockBehaviorRegistries(
     });
 
   const support = new BlockSupportRegistry()
+    .register('wall-torch', (world, x, y, z) => {
+      const normal = wallTorchNormal(world.getBlock(x, y, z));
+      return !!normal && isBlockSolid(world.getBlock(x - normal[0], y, z - normal[1]));
+    })
     .register('floor', (world, x, y, z) => isBlockSolid(world.getBlock(x, y - 1, z)))
     .register('floor-or-ceiling', (world, x, y, z) =>
       isBlockSolid(world.getBlock(x, y - 1, z)) || isBlockSolid(world.getBlock(x, y + 1, z)))

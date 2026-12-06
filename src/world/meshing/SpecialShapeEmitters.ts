@@ -1,3 +1,5 @@
+import { BlockId } from '../../content/BlockId';
+import { wallTorchNormal } from '../../content/WallTorch';
 import { TileIndex } from '../../content/TileIndex';
 import { GeometryBuilder } from './GeometryBuilder';
 import { LIGHT_CURVE } from './LightCurves';
@@ -15,8 +17,17 @@ export function emitTorchGeometry(
   lx: number,
   y: number,
   lz: number,
-  packedLight: number
+  packedLight: number,
+  blockId: BlockId = BlockId.Torch
 ): void {
+  const normal = wallTorchNormal(blockId);
+  const transform = ([x, py, z]: [number, number, number]): [number, number, number] => {
+    if (!normal) return [x, py, z];
+    const offset = -0.30 + (py - y) * 0.38;
+    return [x + normal[0] * offset, py + 0.2, z + normal[1] * offset];
+  };
+  const push: GeometryBuilder['pushQuad'] = (a, b, c, d, ...rest) =>
+    builder.pushQuad(transform(a), transform(b), transform(c), transform(d), ...rest);
   const x0 = lx + 7 / 16;
   const x1 = lx + 9 / 16;
   const z0 = lz + 7 / 16;
@@ -33,27 +44,27 @@ export function emitTorchGeometry(
   const [tu0, tv0, tu1, tv1] = atlas.getSubTileUVs(TileIndex.Torch, 7, 6, 9, 8);
 
   // +X
-  builder.pushQuad(
+  push(
     [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1],
     [1, 0, 0], su0, sv0, su1, sv1, 0.95, skyNorm, blkNorm
   );
   // -X
-  builder.pushQuad(
+  push(
     [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0],
     [-1, 0, 0], su0, sv0, su1, sv1, 0.95, skyNorm, blkNorm
   );
   // +Z
-  builder.pushQuad(
+  push(
     [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
     [0, 0, 1], su0, sv0, su1, sv1, 0.98, skyNorm, blkNorm
   );
   // -Z
-  builder.pushQuad(
+  push(
     [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0],
     [0, 0, -1], su0, sv0, su1, sv1, 0.98, skyNorm, blkNorm
   );
   // +Y top ember
-  builder.pushQuad(
+  push(
     [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0],
     [0, 1, 0], tu0, tv0, tu1, tv1, 1.0, skyNorm, blkNorm
   );

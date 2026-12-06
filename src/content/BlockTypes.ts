@@ -6,7 +6,7 @@ import type { BlockLootTable } from './loot/BlockLoot';
 export type BlockRenderShape = 'cube' | 'torch' | 'cross' | 'bed' | 'chest';
 export type BlockUseBehaviorId = string;
 export type BlockBreakBehaviorId = string;
-export type BlockSupportBehavior = 'floor' | 'floor-or-ceiling' | 'ceiling-chain';
+export type BlockSupportBehavior = 'floor' | 'floor-or-ceiling' | 'ceiling-chain' | 'wall-torch';
 export type BlockFaces = [TileIndex, TileIndex, TileIndex, TileIndex, TileIndex, TileIndex];
 
 export interface BlockDefinition {
