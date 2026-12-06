@@ -96,6 +96,7 @@ const PERF_DEFAULT_PHASE_SECONDS = 6;
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
+  private shaderPipeline: import('../rendering/ShaderPipeline').ShaderPipeline | null = null;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly input: Input;
@@ -535,6 +536,17 @@ export class Game {
         editCount: savedGame?.worldEdits.length ?? 0,
       },
       onAudioChanged: () => this.persistence.save(false),
+      onShadersChanged: async (enabled) => {
+        if (!enabled) {
+          this.shaderPipeline?.dispose();
+          this.shaderPipeline = null;
+          return false;
+        }
+        const { ShaderPipeline } = await import('../rendering/ShaderPipeline');
+        this.shaderPipeline = new ShaderPipeline(this.renderer, this.scene, this.camera);
+        return true;
+      },
+      onViewportChanged: (width, height) => this.shaderPipeline?.setSize(width, height),
       onRenderDistanceChanged: (distance) => {
         this.world.setRenderDistance(distance);
         this.atmosphere.update();
@@ -910,7 +922,8 @@ export class Game {
     onProgress?.(0.98, 'Finalizing world...');
     this.persistence.markSnapshotReady();
     this.atmosphere.update();
-    this.renderer.render(this.scene, this.camera);
+    if (this.shaderPipeline) this.shaderPipeline.render();
+    else this.renderer.render(this.scene, this.camera);
     onProgress?.(1, 'Ready');
   }
 
@@ -1493,7 +1506,8 @@ export class Game {
 
     const perfWorkStart = this.perfCapture ? performance.now() : 0;
     this.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.shaderPipeline) this.shaderPipeline.render();
+    else this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
 
     if (this.perfCapture && this.overlay.isInWorld) {

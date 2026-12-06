@@ -56,6 +56,8 @@ interface GameOverlayDependencies {
   currentWorld: WorldSummary;
   onAudioChanged: () => void;
   onRenderDistanceChanged: (distance: number) => void;
+  onShadersChanged: (enabled: boolean) => Promise<boolean>;
+  onViewportChanged: (width: number, height: number) => void;
   onBeforeWorldSwitch: (saveCurrent: boolean) => void;
   onDeleteWorld: (world: WorldSummary) => void;
   onWorldStarted: () => void;
@@ -81,6 +83,10 @@ const SPLASHES = [
 /** Owns title/world/pause menus, pointer lock, resize, inventory, status, and options UI. */
 export class GameOverlayController {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly onShadersChanged: (enabled: boolean) => Promise<boolean>;
+  private readonly onViewportChanged: (width: number, height: number) => void;
+  private readonly shaderButton = document.getElementById('shader-button') as HTMLButtonElement | null;
+  private shadersEnabled = false;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly input: Input;
   private readonly audio: AudioManager;
@@ -172,6 +178,8 @@ export class GameOverlayController {
 
   constructor(deps: GameOverlayDependencies) {
     this.renderer = deps.renderer;
+    this.onShadersChanged = deps.onShadersChanged;
+    this.onViewportChanged = deps.onViewportChanged;
     this.camera = deps.camera;
     this.input = deps.input;
     this.audio = deps.audio;
@@ -195,11 +203,32 @@ export class GameOverlayController {
     document.getElementById('menu-splash')!.textContent =
       SPLASHES[Math.floor(Math.random() * SPLASHES.length)];
     this.setupEvents();
+    if (readSettings().shaders) void this.setShaders(true);
     this.updateAudioToggle();
     this.updateTexturePackButton();
     this.updateFullscreenButton();
     this.mountSliders();
     this.showMenu('title');
+  }
+
+  private async setShaders(enabled: boolean): Promise<void> {
+    if (!this.shaderButton) return;
+    this.shaderButton.disabled = true;
+    this.shaderButton.textContent = 'Shaders: Loading...';
+    try {
+      this.shadersEnabled = await this.onShadersChanged(enabled);
+      updateSettings({ shaders: this.shadersEnabled });
+      this.shaderButton.textContent = `Shaders: ${this.shadersEnabled ? 'On' : 'Off'}`;
+      this.shaderButton.setAttribute('aria-pressed', String(this.shadersEnabled));
+    } catch (error) {
+      console.error('Unable to enable shaders', error);
+      this.shadersEnabled = false;
+      updateSettings({ shaders: false });
+      this.shaderButton.textContent = 'Shaders: Off (unavailable)';
+      this.shaderButton.setAttribute('aria-pressed', 'false');
+    } finally {
+      this.shaderButton.disabled = false;
+    }
   }
 
   /** Mounts the biome size, FOV, and volume sliders on the settings screens. */
@@ -406,6 +435,7 @@ export class GameOverlayController {
       this.toggleAudio();
     });
     this.menuAudioEl.addEventListener('click', () => this.toggleAudio());
+    this.shaderButton?.addEventListener('click', () => void this.setShaders(!this.shadersEnabled));
     this.texturePackEl?.addEventListener('click', () => void this.cycleTexturePack());
     this.fullscreenEl.addEventListener('click', () => void this.toggleFullscreen());
 
@@ -449,6 +479,7 @@ export class GameOverlayController {
       this.camera.aspect = width / Math.max(1, height);
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(width, height);
+      this.onViewportChanged(width, height);
     };
     window.addEventListener('resize', syncViewportSize);
     window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 80));

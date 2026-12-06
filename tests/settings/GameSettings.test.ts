@@ -32,6 +32,18 @@ describe('GameSettings', () => {
     expect(DEFAULT_CHUNK_RENDER_DISTANCE).toBeGreaterThan(5); // doubled from the old 5
   });
 
+  it('keeps shaders opt-in, validates stored values, and preserves the choice across updates', () => {
+    const store = stubLocalStorage();
+    expect(readSettings().shaders).toBe(false);
+    store.set('caveria-settings-v1', JSON.stringify({ shaders: 'true' }));
+    expect(readSettings().shaders).toBe(false);
+    updateSettings({ shaders: true });
+    updateSettings({ chunkRenderDistance: 8 });
+    expect(readSettings().shaders).toBe(true);
+    updateSettings({ shaders: false });
+    expect(readSettings().shaders).toBe(false);
+  });
+
   it('uses a lower first-run render distance on touch devices but honors saved choices', () => {
     const store = stubLocalStorage();
     vi.stubGlobal('navigator', { maxTouchPoints: 5 });
