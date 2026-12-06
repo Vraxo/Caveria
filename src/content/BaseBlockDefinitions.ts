@@ -87,6 +87,15 @@ export const BASE_BLOCKS: BlockCatalog = {
     supportBehavior: 'floor',
     heatSource: 6,
   }),
+  ...Object.fromEntries([
+    BlockId.WallTorchPosX, BlockId.WallTorchNegX,
+    BlockId.WallTorchPosZ, BlockId.WallTorchNegZ,
+  ].map((id) => [id, defineBlock(id, {
+    name: 'Torch', hardness: 0.05, faces: allFaces(TileIndex.Torch),
+    solid: false, transparent: true, lightEmission: 14, lightOpacity: 0,
+    shape: 'torch', supportBehavior: 'wall-torch', heatSource: 6,
+    lootTable: fixedBlockLoot(ItemId.Torch),
+  })])),
   [BlockId.GlowCrystal]: defineBlock(BlockId.GlowCrystal, {
     name: 'Azure Crystal',
     hardness: 1.4,

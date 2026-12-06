@@ -26,7 +26,7 @@ To compare a change against a saved baseline artifact:
 npx vitest bench --run --compare bench-results/bench.json
 ```
 
-`bench-results/` is git-ignored; CI uploads the JSON as a build artifact for the same purpose.
+`bench-results/` is git-ignored. The manually dispatched Benchmarks workflow uploads the JSON as an artifact; routine CI does not run benchmarks.
 
 ## What is measured
 
