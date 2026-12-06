@@ -65,6 +65,14 @@ export class MobManager implements MobRuntime {
     return this;
   }
 
+  /** Visual roots for the opt-in renderer; no shadow bookkeeping in ordinary sessions. */
+  public getVisualRoots(): THREE.Object3D[] {
+    return this.entities.flatMap((entity) => {
+      const root = entity.visual?.root;
+      return root instanceof THREE.Object3D ? [root] : [];
+    });
+  }
+
   public get count(): number {
     return this.entities.length;
   }
