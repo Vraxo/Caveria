@@ -138,6 +138,11 @@ export class World {
     applyVoxelLightingShader(this.waterMaterial, this.lightUniforms, 'caveria-voxel-water-v1');
   }
 
+  /** Materials used by the optional shader renderer. */
+  public get shaderMaterials(): { opaque: THREE.MeshBasicMaterial; water: THREE.MeshBasicMaterial } {
+    return { opaque: this.opaqueMaterial, water: this.waterMaterial };
+  }
+
   public get renderDistance(): number {
     return this.renderDistanceChunks;
   }
@@ -755,6 +760,8 @@ export class World {
 
     if (opaque) {
       const mesh = new THREE.Mesh(opaque, this.opaqueMaterial);
+      // Shadow camera sees only terrain; normal camera retains layer 0.
+      mesh.layers.enable(1);
       mesh.position.set(worldX, 0, worldZ);
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
