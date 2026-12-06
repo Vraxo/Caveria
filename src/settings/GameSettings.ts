@@ -15,6 +15,8 @@ export interface GameSettings {
   texturePack: string;
   /** Optional post-processing, off by default. */
   shaders: boolean;
+  /** Camera preference, independent of world saves. */
+  thirdPerson: boolean;
 }
 
 /** Supported slider range for chunk render distance. */
@@ -33,6 +35,7 @@ const DEFAULTS: GameSettings = {
   chunkRenderDistance: DEFAULT_CHUNK_RENDER_DISTANCE,
   texturePack: DEFAULT_TEXTURE_PACK,
   shaders: false,
+  thirdPerson: false,
 };
 
 /** Touch-capable devices receive conservative first-run rendering defaults; saved user choices still win. */
@@ -69,9 +72,10 @@ export function readSettings(): GameSettings {
       chunkRenderDistance: normalizeChunkRenderDistance(saved.chunkRenderDistance, fallbackDistance),
       texturePack: normalizeTexturePack(saved.texturePack),
       shaders: saved.shaders === true,
+      thirdPerson: saved.thirdPerson === true,
     };
   } catch {
-    return { chunkRenderDistance: fallbackDistance, texturePack: DEFAULTS.texturePack, shaders: false };
+    return { chunkRenderDistance: fallbackDistance, texturePack: DEFAULTS.texturePack, shaders: false, thirdPerson: false };
   }
 }
 
@@ -85,6 +89,7 @@ export function updateSettings(partial: Partial<GameSettings>): GameSettings {
     ),
     texturePack: normalizeTexturePack(partial.texturePack ?? current.texturePack),
     shaders: typeof partial.shaders === 'boolean' ? partial.shaders : current.shaders,
+    thirdPerson: typeof partial.thirdPerson === 'boolean' ? partial.thirdPerson : current.thirdPerson,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

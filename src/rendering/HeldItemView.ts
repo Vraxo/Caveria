@@ -34,6 +34,8 @@ export class HeldItemView {
     this.setEquipped(null);
   }
 
+  public setVisible(visible: boolean): void { this.root.visible = visible; }
+
   /** Starts the broad mining/punch arc. */
   public triggerSwing(): void {
     if (!this.swinging || this.swingProgress > 0.45) {

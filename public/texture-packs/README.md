@@ -28,3 +28,22 @@ fallback for older custom packs, but new packs should use semantic names.
    }
    ```
 4. Select it in-game under **Options → Texture Pack**.
+
+## Mob surfaces
+
+Mobs use their existing models and colors with pack-specific pixel surfaces. Default uses
+organic grain, while oCd uses cleaner geometric shading. Changes apply to existing and new
+mobs immediately, and hurt flashes and animations retain their original colors and behavior.
+
+Custom packs can override individual mob surfaces with `mobs.json` in the pack root, e.g.:
+
+```json
+{ "mobs": ["chicken", "sheep", "cave-crawler"] }
+```
+
+Place each named PNG in `mobs/<species-id>.png` (for example `mobs/chicken.png`). A square,
+opaque 16×16 grayscale texture is recommended: it repeats on a mob's individual box faces and
+is multiplied by the model's existing colors, rather than using Minecraft's skin UV layout.
+Unlisted or missing images fall back to the default procedural surface; existing block-only
+packs remain compatible. Valid IDs include chicken, sheep, rabbit, polar-bear, camel, lizard,
+scorpion, snake, vulture, cave-crawler, crystal-mite, wanderer, and vault-sentinel.
