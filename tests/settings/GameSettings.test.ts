@@ -44,6 +44,17 @@ describe('GameSettings', () => {
     expect(readSettings().shaders).toBe(false);
   });
 
+  it('keeps voxel ray shadows independently opt-in and persisted', () => {
+    const store = stubLocalStorage();
+    expect(readSettings().rayTracing).toBe(false);
+    store.set('caveria-settings-v1', JSON.stringify({ rayTracing: 'true' }));
+    expect(readSettings().rayTracing).toBe(false);
+    updateSettings({ rayTracing: true });
+    updateSettings({ shaders: false });
+    expect(readSettings().rayTracing).toBe(true);
+    expect(readSettings().shaders).toBe(false);
+  });
+
   it('defaults to first person and persists third-person preference', () => {
     const store = stubLocalStorage();
     expect(readSettings().thirdPerson).toBe(false);

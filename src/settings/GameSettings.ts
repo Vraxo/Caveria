@@ -17,6 +17,8 @@ export interface GameSettings {
   shaders: boolean;
   /** Camera preference, independent of world saves. */
   thirdPerson: boolean;
+  /** Optional local voxel-ray sunlight shadows. */
+  rayTracing: boolean;
 }
 
 /** Supported slider range for chunk render distance. */
@@ -36,6 +38,7 @@ const DEFAULTS: GameSettings = {
   texturePack: DEFAULT_TEXTURE_PACK,
   shaders: false,
   thirdPerson: false,
+  rayTracing: false,
 };
 
 /** Touch-capable devices receive conservative first-run rendering defaults; saved user choices still win. */
@@ -73,9 +76,10 @@ export function readSettings(): GameSettings {
       texturePack: normalizeTexturePack(saved.texturePack),
       shaders: saved.shaders === true,
       thirdPerson: saved.thirdPerson === true,
+      rayTracing: saved.rayTracing === true,
     };
   } catch {
-    return { chunkRenderDistance: fallbackDistance, texturePack: DEFAULTS.texturePack, shaders: false, thirdPerson: false };
+    return { chunkRenderDistance: fallbackDistance, texturePack: DEFAULTS.texturePack, shaders: false, thirdPerson: false, rayTracing: false };
   }
 }
 
@@ -90,6 +94,7 @@ export function updateSettings(partial: Partial<GameSettings>): GameSettings {
     texturePack: normalizeTexturePack(partial.texturePack ?? current.texturePack),
     shaders: typeof partial.shaders === 'boolean' ? partial.shaders : current.shaders,
     thirdPerson: typeof partial.thirdPerson === 'boolean' ? partial.thirdPerson : current.thirdPerson,
+    rayTracing: typeof partial.rayTracing === 'boolean' ? partial.rayTracing : current.rayTracing,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

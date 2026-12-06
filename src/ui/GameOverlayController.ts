@@ -57,6 +57,7 @@ interface GameOverlayDependencies {
   onAudioChanged: () => void;
   onRenderDistanceChanged: (distance: number) => void;
   onShadersChanged: (enabled: boolean) => Promise<boolean>;
+  onRayTracingChanged: (enabled: boolean) => Promise<boolean>;
   onViewportChanged: (width: number, height: number) => void;
   onCameraViewChanged: (thirdPerson: boolean) => void;
   onCloseGameplayModal: () => void;
@@ -89,6 +90,9 @@ export class GameOverlayController {
   private readonly onCloseGameplayModal: () => void;
   private readonly cameraViewButton = document.getElementById('camera-view-button') as HTMLButtonElement | null;
   private thirdPerson = false;
+  private readonly rayButton = document.getElementById('ray-tracing-button') as HTMLButtonElement | null;
+  private readonly onRayTracingChanged: (enabled: boolean) => Promise<boolean>;
+  private rayTracingEnabled = false;
   private readonly onShadersChanged: (enabled: boolean) => Promise<boolean>;
   private readonly onViewportChanged: (width: number, height: number) => void;
   private readonly shaderButton = document.getElementById('shader-button') as HTMLButtonElement | null;
@@ -188,6 +192,7 @@ export class GameOverlayController {
     this.onCloseGameplayModal = deps.onCloseGameplayModal;
     this.thirdPerson = readSettings().thirdPerson;
     this.onShadersChanged = deps.onShadersChanged;
+    this.onRayTracingChanged = deps.onRayTracingChanged;
     this.onViewportChanged = deps.onViewportChanged;
     this.camera = deps.camera;
     this.input = deps.input;
@@ -214,6 +219,7 @@ export class GameOverlayController {
     this.setupEvents();
     this.updateCameraViewButton();
     if (readSettings().shaders) void this.setShaders(true);
+    if (readSettings().rayTracing) void this.setRayTracing(true);
     this.updateAudioToggle();
     this.updateTexturePackButton();
     this.updateFullscreenButton();
@@ -239,6 +245,24 @@ export class GameOverlayController {
     } finally {
       this.shaderButton.disabled = false;
     }
+  }
+
+  private async setRayTracing(enabled: boolean): Promise<void> {
+    if (!this.rayButton) return;
+    this.rayButton.disabled = true;
+    this.rayButton.textContent = 'Voxel Ray Shadows: Loading...';
+    try {
+      this.rayTracingEnabled = await this.onRayTracingChanged(enabled);
+      updateSettings({ rayTracing: this.rayTracingEnabled });
+      this.rayButton.textContent = `Voxel Ray Shadows: ${this.rayTracingEnabled ? 'On' : 'Off'}`;
+      this.rayButton.setAttribute('aria-pressed', String(this.rayTracingEnabled));
+    } catch (error) {
+      console.error('Unable to enable voxel ray shadows', error);
+      this.rayTracingEnabled = false;
+      updateSettings({ rayTracing: false });
+      this.rayButton.textContent = 'Voxel Ray Shadows: Off (unavailable)';
+      this.rayButton.setAttribute('aria-pressed', 'false');
+    } finally { this.rayButton.disabled = false; }
   }
 
   private updateCameraViewButton(): void {
@@ -459,6 +483,7 @@ export class GameOverlayController {
       this.updateCameraViewButton();
     });
     this.shaderButton?.addEventListener('click', () => void this.setShaders(!this.shadersEnabled));
+    this.rayButton?.addEventListener('click', () => void this.setRayTracing(!this.rayTracingEnabled));
     this.texturePackEl?.addEventListener('click', () => void this.cycleTexturePack());
     this.fullscreenEl.addEventListener('click', () => void this.toggleFullscreen());
 

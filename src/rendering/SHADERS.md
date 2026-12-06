@@ -15,3 +15,15 @@ item to prevent recursion.
 Captures add scene-render passes and GPU memory while enabled; disabling the option restores
 materials and disposes the render targets. Visual and GPU compatibility should be checked in
 a real browser. No performance claims are made without browser profiling.
+
+## Voxel ray shadows
+
+Options > Voxel Ray Shadows is a separate, off-by-default software ray tracer. It traces
+sunlight through a 48-block voxel window around the camera, refreshed twice per second.
+Only opaque full-cube terrain casts these shadows; opaque terrain receives them. Creatures,
+transparent blocks and non-cube blocks do not cast them. Rays are limited to 36 voxel crossings, fade near the window edge,
+and may miss distant or unloaded occluders. Changes can take up to half a second to appear.
+Torchlight remains unaffected. This is not hardware RTX, ray-traced reflections or global
+illumination. The feature adds CPU voxel sampling, a texture upload and per-fragment GPU
+work when enabled, independently of water shaders. It needs real-browser visual and
+performance testing; no performance claims are made without profiling.
