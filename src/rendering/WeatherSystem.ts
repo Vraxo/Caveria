@@ -56,6 +56,7 @@ export class WeatherSystem implements WeatherEnvironment {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     this.geometry.setDrawRange(0, 0);
     this.particles = new THREE.Points(this.geometry, this.material);
+    this.particles.userData.excludeFromWaterReflection = true;
     this.particles.frustumCulled = false;
     this.particles.renderOrder = 5;
     scene.add(this.particles);

@@ -36,6 +36,15 @@ export class HeldItemView {
 
   public setVisible(visible: boolean): void { this.root.visible = visible; }
 
+  /** Shared action phases for the local third-person avatar. */
+  public get thirdPersonActions(): { swing: number; place: number; bowDraw: number } {
+    return {
+      swing: this.swinging ? Math.sin(this.swingProgress * Math.PI) : 0,
+      place: this.placing ? Math.sin(this.placeProgress * Math.PI) : 0,
+      bowDraw: this.bowDraw,
+    };
+  }
+
   /** Starts the broad mining/punch arc. */
   public triggerSwing(): void {
     if (!this.swinging || this.swingProgress > 0.45) {
