@@ -91,6 +91,7 @@ export class World {
   private readonly editsByChunk = new Map<number, ChunkEditBucket>();
   private readonly opaqueMaterial: THREE.MeshBasicMaterial;
   private readonly waterMaterial: THREE.MeshBasicMaterial;
+  private waterAppearance: ((geometry: THREE.BufferGeometry, x: number, z: number) => void) | null = null;
   private lastUnloadCx = Number.NaN;
   private lastUnloadCz = Number.NaN;
 
@@ -141,6 +142,14 @@ export class World {
   /** Materials used by the optional shader renderer. */
   public get shaderMaterials(): { opaque: THREE.MeshBasicMaterial; water: THREE.MeshBasicMaterial } {
     return { opaque: this.opaqueMaterial, water: this.waterMaterial };
+  }
+
+  /** Install an optional water-appearance builder, including already-built meshes. */
+  public setWaterAppearance(build: (geometry: THREE.BufferGeometry, x: number, z: number) => void): void {
+    this.waterAppearance = build;
+    for (const chunk of this.chunks.values()) {
+      if (chunk.waterMesh) build(chunk.waterMesh.geometry, chunk.cx * CHUNK_SIZE, chunk.cz * CHUNK_SIZE);
+    }
   }
 
   public get renderDistance(): number {
@@ -770,6 +779,7 @@ export class World {
     }
 
     if (water) {
+      this.waterAppearance?.(water, worldX, worldZ);
       const mesh = new THREE.Mesh(water, this.waterMaterial);
       mesh.position.set(worldX, 0, worldZ);
       mesh.renderOrder = 1;

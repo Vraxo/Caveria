@@ -16,6 +16,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run check
+      # The web checks do not launch Electron; avoid fetching its desktop runtime.
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      # Keep these equivalent to npm run check, but separately timed in Actions.
+      - name: Typecheck tests and benchmarks
+        run: npm run test:typecheck
+      - name: Run tests
+        run: npm run test
+      - name: Typecheck and build game
+        run: npm run build
 

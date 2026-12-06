@@ -12,6 +12,35 @@ const BIAS_MATRIX = new THREE.Matrix4().set(
   0, 0, 0, 1,
 );
 
+// A bounded screen-space contact-occlusion estimate, not ray-traced lighting.
+const AMBIENT_GLSL = `
+  uniform sampler2D caveriaAmbientDepth;
+  uniform vec2 caveriaScreenSize;
+  uniform float caveriaAmbientEnabled;
+  uniform float caveriaCameraNear;
+  uniform float caveriaCameraFar;
+  float caveriaLinearDepth(float d) {
+    return (caveriaCameraNear * caveriaCameraFar) /
+      (caveriaCameraFar - d * (caveriaCameraFar - caveriaCameraNear));
+  }
+  float caveriaAmbient() {
+    if (caveriaAmbientEnabled < 0.5) return 1.0;
+    vec2 uv = gl_FragCoord.xy / caveriaScreenSize;
+    float center = caveriaLinearDepth(gl_FragCoord.z);
+    float occlusion = 0.0;
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+      if (x == 0 && y == 0) continue;
+      vec2 sampleUV = uv + vec2(float(x), float(y)) * 6.0 / caveriaScreenSize;
+      if (sampleUV.x <= 0.0 || sampleUV.x >= 1.0 || sampleUV.y <= 0.0 || sampleUV.y >= 1.0) continue;
+      float rawDepth = texture2D(caveriaAmbientDepth, sampleUV).r;
+      if (rawDepth >= 0.99999) continue;
+      float difference = center - caveriaLinearDepth(rawDepth);
+      occlusion += smoothstep(0.08, 0.25, difference) * (1.0 - smoothstep(0.6, 1.5, difference));
+    }
+    return 1.0 - 0.32 * occlusion / 8.0;
+  }
+`;
+
 type VoxelMaterials = { opaque: THREE.MeshBasicMaterial; water: THREE.MeshBasicMaterial };
 
 /** Opt-in terrain shadows and water shading. The normal renderer is untouched when off. */
@@ -19,6 +48,10 @@ export class ShaderPipeline {
   private readonly target = new THREE.WebGLRenderTarget(SHADOW_SIZE, SHADOW_SIZE, {
     depthBuffer: true,
     depthTexture: new THREE.DepthTexture(SHADOW_SIZE, SHADOW_SIZE, THREE.UnsignedIntType),
+  });
+  private readonly ambientTarget = new THREE.WebGLRenderTarget(1, 1, {
+    depthBuffer: true,
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   });
   private readonly reflection = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
   private readonly refraction = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
@@ -35,6 +68,10 @@ export class ShaderPipeline {
     caveriaShadowMatrix: { value: this.shadowMatrix },
     caveriaShadowStrength: { value: 0 },
     caveriaWaterTime: { value: 0 },
+    caveriaAmbientDepth: { value: this.ambientTarget.depthTexture },
+    caveriaAmbientEnabled: { value: 0 },
+    caveriaCameraNear: { value: 0.1 },
+    caveriaCameraFar: { value: 260 },
     caveriaReflection: { value: this.reflection.texture },
     caveriaRefraction: { value: this.refraction.texture },
     caveriaReflectionMatrix: { value: this.reflectionMatrix },
@@ -85,7 +122,7 @@ export class ShaderPipeline {
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           caveriaWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
           caveriaWorldNormal = normalize(mat3(modelMatrix) * normal);`);
-      shader.fragmentShader = `
+      shader.fragmentShader = AMBIENT_GLSL + `
         uniform sampler2D caveriaShadowMap;
         uniform mat4 caveriaShadowMatrix;
         uniform float caveriaShadowStrength;
@@ -93,7 +130,6 @@ export class ShaderPipeline {
         uniform sampler2D caveriaReflection;
         uniform sampler2D caveriaRefraction;
         uniform mat4 caveriaReflectionMatrix;
-        uniform vec2 caveriaScreenSize;
         uniform float caveriaWaterHeight;
         uniform float caveriaWaterCapture;
         varying vec3 caveriaWorldPosition;
@@ -116,6 +152,10 @@ export class ShaderPipeline {
         'vec3 skyLight = skyLevel * uSkyBrightness * uSkyTint;',
         'vec3 skyLight = skyLevel * uSkyBrightness * uSkyTint * caveriaShadow();'
       );
+      if (!water) {
+        shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb *= shadeAO * combinedLight;',
+          'diffuseColor.rgb *= shadeAO * combinedLight * caveriaAmbient();');
+      }
       if (water) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <alphamap_fragment>', `
           // Screen-space transmission and a planar reflected scene, perturbed by ripples.
@@ -172,7 +212,7 @@ export class ShaderPipeline {
             shader.vertexShader = `varying vec3 caveriaCreaturePosition;\n${shader.vertexShader}`
               .replace('#include <begin_vertex>', `#include <begin_vertex>
                 caveriaCreaturePosition = (modelMatrix * vec4(position, 1.0)).xyz;`);
-            shader.fragmentShader = `
+            shader.fragmentShader = AMBIENT_GLSL + `
               varying vec3 caveriaCreaturePosition;
               uniform sampler2D caveriaShadowMap;
               uniform mat4 caveriaShadowMatrix;
@@ -189,7 +229,7 @@ export class ShaderPipeline {
               }
             ` + shader.fragmentShader;
             shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
-              '#include <color_fragment>\n diffuseColor.rgb *= creatureShadow();');
+              '#include <color_fragment>\n diffuseColor.rgb *= creatureShadow() * caveriaAmbient();');
           };
           material.customProgramCacheKey = () => `${originalKey.call(material)}-creature-shadow-v1`;
           material.needsUpdate = true;
@@ -227,8 +267,40 @@ export class ShaderPipeline {
 
   private resizeTargets(width: number, height: number): void {
     this.uniforms.caveriaScreenSize.value.set(Math.max(1, width), Math.max(1, height));
+    this.ambientTarget.setSize(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2)));
     this.reflection.setSize(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2)));
     this.refraction.setSize(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2)));
+  }
+
+  /** Render opaque terrain and creatures to a half-resolution camera-space depth buffer. */
+  private captureAmbientDepth(): void {
+    const target = this.renderer.getRenderTarget();
+    const override = this.scene.overrideMaterial;
+    const layers = this.camera.layers.mask;
+    const visible = this.camera.visible;
+    const autoClear = this.renderer.autoClear;
+    const alpha = this.renderer.getClearAlpha();
+    this.renderer.getClearColor(this.oldClearColor);
+    try {
+      this.camera.visible = false;
+      this.renderer.setRenderTarget(this.ambientTarget);
+      this.renderer.setClearColor(0xffffff, 1);
+      this.renderer.clear();
+      this.camera.layers.set(1);
+      this.scene.overrideMaterial = this.depthMaterial;
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.autoClear = false;
+      this.camera.layers.set(2);
+      this.scene.overrideMaterial = this.creatureDepthMaterial;
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.camera.layers.mask = layers;
+      this.camera.visible = visible;
+      this.renderer.autoClear = autoClear;
+      this.scene.overrideMaterial = override;
+      this.renderer.setRenderTarget(target);
+      this.renderer.setClearColor(this.oldClearColor, alpha);
+    }
   }
 
   private captureWater(height: number): void {
@@ -308,7 +380,13 @@ export class ShaderPipeline {
         this.renderer.setClearColor(this.oldClearColor, oldAlpha);
       }
     }
+    // Ambient depth is specific to the main camera: never apply it to water captures.
+    this.uniforms.caveriaAmbientEnabled.value = 0;
     if (hasWaterCapture) this.captureWater(this.waterHeight!);
+    this.uniforms.caveriaCameraNear.value = this.camera.near;
+    this.uniforms.caveriaCameraFar.value = this.camera.far;
+    this.captureAmbientDepth();
+    this.uniforms.caveriaAmbientEnabled.value = 1;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -323,6 +401,7 @@ export class ShaderPipeline {
     this.creatureMaterials.clear();
     this.creatureLayers.clear();
     this.creatureDepthMaterial.dispose();
+    this.ambientTarget.dispose();
     this.reflection.dispose();
     this.refraction.dispose();
     this.depthMaterial.dispose();
