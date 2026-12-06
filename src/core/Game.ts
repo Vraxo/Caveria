@@ -101,6 +101,7 @@ const PERF_DEFAULT_PHASE_SECONDS = 6;
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
   private shaderPipeline: import('../rendering/ShaderPipeline').ShaderPipeline | null = null;
+  private voxelRayShadows: import('../rendering/VoxelRayShadows').VoxelRayShadows | null = null;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly input: Input;
@@ -557,6 +558,16 @@ export class Game {
         this.shaderPipeline = new ShaderPipeline(this.renderer, this.scene, this.camera, this.world.shaderMaterials, this.dayNight, this.world, () => this.mobs.getVisualRoots());
         return true;
       },
+      onRayTracingChanged: async (enabled) => {
+        if (!enabled) {
+          this.voxelRayShadows?.dispose();
+          this.voxelRayShadows = null;
+          return false;
+        }
+        const { VoxelRayShadows } = await import('../rendering/VoxelRayShadows');
+        this.voxelRayShadows = new VoxelRayShadows(this.world.shaderMaterials.opaque, this.world, this.camera, this.dayNight);
+        return true;
+      },
       onViewportChanged: (width, height) => this.shaderPipeline?.setSize(width, height),
       onCameraViewChanged: (enabled) => this.setThirdPerson(enabled),
       onCloseGameplayModal: () => {
@@ -978,6 +989,7 @@ export class Game {
     this.atmosphere.update();
     this.clouds.update(0, this.player.position, this.weather.cloudCover, this.dayNight.skyBrightness);
     this.thirdPersonView?.update(0);
+    this.voxelRayShadows?.update(performance.now());
     if (this.shaderPipeline) this.shaderPipeline.render();
     else this.renderer.render(this.scene, this.camera);
     onProgress?.(1, 'Ready');
@@ -1594,6 +1606,7 @@ export class Game {
       armor: this.armor.snapshot(),
       mounted: this.camelRiding?.isRiding ?? false,
     });
+    this.voxelRayShadows?.update(performance.now());
     if (this.shaderPipeline) this.shaderPipeline.render();
     else this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
