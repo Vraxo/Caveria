@@ -2084,6 +2084,30 @@
       .chat-message.chat-faded { opacity: 0; }
       #chat-input-row { pointer-events: auto; }
       #chat-input-row.hidden { display: none; }
+      #chat-suggestions {
+        display: flex;
+        flex-direction: column;
+        max-height: 168px;
+        overflow-y: auto;
+        background: rgba(12, 14, 18, 0.95);
+        border: 1px solid #4b5563;
+        pointer-events: auto;
+      }
+      #chat-suggestions.hidden { display: none; }
+      .chat-suggestion {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 5px 9px;
+        border: 0;
+        background: transparent;
+        color: #e5e7eb;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .chat-suggestion[aria-selected="true"], .chat-suggestion:hover { background: #49563a; color: #fff5a6; }
+      .chat-suggestion-description { color: #b6c0c7; }
       #chat-input {
         width: 100%;
         padding: 8px 10px;
@@ -2190,8 +2214,10 @@
     <div id="chat-hud" role="log" aria-live="polite" aria-label="Chat">
       <div id="chat-log"></div>
       <div id="chat-input-row" class="hidden">
+        <div id="chat-suggestions" class="hidden" role="listbox" aria-label="Command suggestions"></div>
         <input id="chat-input" type="text" maxlength="120" autocomplete="off" spellcheck="false"
-          placeholder="Chat — /time day, /weather rain, /help" aria-label="Chat message" />
+          placeholder="Chat — /time day, /weather rain, /help" aria-label="Chat message"
+          role="combobox" aria-autocomplete="list" aria-controls="chat-suggestions" aria-expanded="false" />
       </div>
     </div>
 

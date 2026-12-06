@@ -14,6 +14,7 @@ import { drainStacks } from '../gameplay/DeathLoot';
 import type { AdvancementTracker } from '../progression/AdvancementTracker';
 import type { NavigationHud } from '../navigation/NavigationHud';
 import { runChatInput } from '../chat/ChatCommands';
+import { getChatSuggestions } from '../chat/ChatSuggestions';
 import { ChatHud } from '../ui/ChatHud';
 import type { FarmPlotSnapshot, FarmingManager } from '../gameplay/FarmingManager';
 import { FurnaceManager } from '../gameplay/FurnaceManager';
@@ -599,6 +600,10 @@ export class Game {
         weatherEnabled: isMechanicEnabled(this.featureProfile, 'weather'),
         setTimeOfDay: (fraction) => { this.dayNight.timeOfDay = fraction; },
         setWeather: (phase) => this.weather.setWeather(phase),
+      }),
+      suggest: (text, caret) => getChatSuggestions(text, caret, {
+        dayNightEnabled: this.dayNight.enabled,
+        weatherEnabled: isMechanicEnabled(this.featureProfile, 'weather'),
       }),
       onClosed: () => {
         this.overlay.setPauseUnlockSuppressed(false);
