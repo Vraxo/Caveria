@@ -120,11 +120,20 @@ describe('PlayerVitals optional fall damage', () => {
   it('keeps hard-landing damage enabled by default', () => {
     installDocumentMock();
     const vitals = new PlayerVitals(vi.fn(), vi.fn(), vi.fn());
-    vitals.applyFallDamage(-11);
+    vitals.applyFallDamage(-18);
     expect(vitals.health).toBe(20);
 
-    vitals.applyFallDamage(-12);
+    vitals.applyFallDamage(-20);
     expect(vitals.health).toBe(19);
+  });
+
+  it('scales damage for longer falls', () => {
+    installDocumentMock();
+    const vitals = new PlayerVitals(vi.fn(), vi.fn(), vi.fn());
+    vitals.applyFallDamage(-19);
+    expect(vitals.health).toBe(20);
+    vitals.applyFallDamage(-24);
+    expect(vitals.health).toBe(16);
   });
 
   it('can suppress impact damage without disabling other damage sources', () => {

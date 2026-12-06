@@ -194,8 +194,12 @@ export class PlayerVitals {
   }
 
   public applyFallDamage(impactVelocity: number): void {
-    if (!this.fallDamageEnabled || impactVelocity >= -11 || this.dead) return;
-    const damage = Math.max(1, Math.floor((-impactVelocity - 8) / 2.8));
+    if (!this.fallDamageEnabled || this.dead) return;
+    // Convert impact speed to approximate blocks fallen under gravity (28 blocks/s²).
+    // The first six blocks are safe; damage rises by one health point per additional block.
+    const fallenBlocks = impactVelocity < 0 ? impactVelocity * impactVelocity / 56 : 0;
+    const damage = Math.floor(fallenBlocks - 6);
+    if (damage < 1) return;
     this.damage(damage, 'fall');
   }
 
